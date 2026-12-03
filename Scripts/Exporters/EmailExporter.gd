@@ -16,7 +16,7 @@ func exportByMail(context: ExportRecordingData):
     var temp_path = "user://temp_recording.wav"
     var error = context.audio_stream.save_to_wav(temp_path)
     if error == OK:
-        _send_file_to_api(_get_file_name(context.name), "https://ritme-robot-web-app-qra6j.ondigitalocean.app/api/send_to_user", GameState.export_mail)
+        _send_file_to_api(_get_file_name(context.name), "https://play.ritmerobot.nl/api/mail", GameState.export_mail)
     else:
         print("Failed to save temporary file", error)
 

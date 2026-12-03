@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://b3s2s16qvthd8" path="res://Scripts/UI/email_prompt.gd" id="1_8j0pk"]
 [ext_resource type="Theme" uid="uid://c0bwj08madm3f" path="res://Themes/default_theme.tres" id="1_jeaa2"]
-[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/Textures_New/prompt_background.png" id="2_at82w"]
+[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/UI/prompt_background.png" id="2_at82w"]
 [ext_resource type="FontFile" uid="uid://dn5h0rdrjr8i5" path="res://Fonts/KOMIKAX_.ttf" id="3_4ov2l"]
-[ext_resource type="Texture2D" uid="uid://gqjji3gx3jmf" path="res://Resources/Textures_New_Extra/_0001_Cross_white.png" id="6_f3bqg"]
+[ext_resource type="Texture2D" uid="uid://gqjji3gx3jmf" path="res://Resources/Icons/_0001_Cross_white.png" id="6_f3bqg"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aqgau"]
 bg_color = Color(0.5690333, 0.559, 0.86, 1)

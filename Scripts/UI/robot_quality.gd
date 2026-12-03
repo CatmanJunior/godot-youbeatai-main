@@ -24,6 +24,7 @@ func _process(delta: float) -> void:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _on_quality_changed(lightweight: bool) -> void:
+	lightweight = lightweight and FeatureFlags.performance_adjuster_enabled
 	_lightweight = lightweight
 	viewport_container.stretch_shrink = 2 if lightweight else 1
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if lightweight else SubViewport.UPDATE_WHEN_VISIBLE

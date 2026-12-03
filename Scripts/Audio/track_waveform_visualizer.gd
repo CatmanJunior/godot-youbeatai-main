@@ -64,7 +64,7 @@ func _set_progress_bar_visible(bar: int, visible: bool) -> void:
 func _on_section_switched(new_section_data: SectionData) -> void:
 	for i in range(waveform_lines.size()):
 		var track: SynthTrackData = new_section_data.tracks[i + _sample_track_amount] as SynthTrackData
-		var has_waveform: bool = track.synth_waveform_visualizer != null and not track.synth_waveform_visualizer.offsets.is_empty()
+		var has_waveform: bool = track.recorded_audio_stream != null and track.synth_waveform_visualizer != null and not track.synth_waveform_visualizer.offsets.is_empty()
 		if waveform_lines[i]:
 			waveform_lines[i].points = track.synth_waveform_visualizer.offsets if has_waveform else PackedVector2Array()
 			waveform_lines[i].visible = has_waveform

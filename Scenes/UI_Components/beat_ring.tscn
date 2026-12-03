@@ -14,7 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://dq1teqbr552sm" path="res://Resources/Textures/circle.png" id="9_wrqyy"]
 [ext_resource type="Texture2D" uid="uid://ch1ydacs6lt0n" path="res://Resources/Textures/cirkel3.png" id="9_ywh4c"]
 [ext_resource type="Script" uid="uid://dphj063nkqh6" path="res://Scripts/UI/SectionProgress.gd" id="13_0ra3y"]
-[ext_resource type="Texture2D" uid="uid://bnrkwdhdfs8oy" path="res://Resources/Textures_New/Beat-Ring-Beam.png" id="13_h47vu"]
+[ext_resource type="Texture2D" uid="uid://bnrkwdhdfs8oy" path="res://Resources/UI/Beat-Ring-Beam.png" id="13_h47vu"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_nbgc4"]
 shader = ExtResource("7_a7d6b")

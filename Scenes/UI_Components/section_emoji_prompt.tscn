@@ -2,13 +2,13 @@
 
 [ext_resource type="Script" uid="uid://cjx5hltdcaljj" path="res://Scripts/UI/emoji_prompt.gd" id="1_tssnp"]
 [ext_resource type="Theme" uid="uid://c0bwj08madm3f" path="res://Themes/default_theme.tres" id="2_1pkca"]
-[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/Textures_New/prompt_background.png" id="2_tlq35"]
+[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/UI/prompt_background.png" id="2_tlq35"]
 [ext_resource type="FontFile" uid="uid://dw44nx8u73t20" path="res://Fonts/HeroLight-Regular.otf" id="3_tlq35"]
 [ext_resource type="Texture2D" uid="uid://cify72xi008cm" path="res://Resources/Icons/Icons-_28_0029_Leaf.png" id="4_56yf2"]
 [ext_resource type="FontFile" uid="uid://dn5h0rdrjr8i5" path="res://Fonts/KOMIKAX_.ttf" id="5_56yf2"]
 [ext_resource type="Texture2D" uid="uid://clgvascwc8we6" path="res://Resources/Icons/Icons-_28_0028_Verse.png" id="5_rgnj4"]
 [ext_resource type="Texture2D" uid="uid://biyvk8ycmxqn" path="res://Resources/Icons/Icons-_28_0025_Riser.png" id="6_0ixf2"]
-[ext_resource type="Texture2D" uid="uid://dgki5hjiy4i76" path="res://Resources/Textures_New_Extra/Hex_0002_Layer-1.png" id="6_tlq35"]
+[ext_resource type="Texture2D" uid="uid://dgki5hjiy4i76" path="res://Resources/UI/Hex_0002_Layer-1.png" id="6_tlq35"]
 [ext_resource type="Texture2D" uid="uid://00laejpqxwks" path="res://Resources/Icons/Icons-_28_0026_Blast.png" id="7_k7goj"]
 [ext_resource type="Texture2D" uid="uid://cuwbg6xil5777" path="res://Resources/Icons/Icons-_28_0021_Flag.png" id="8_34gcy"]
 

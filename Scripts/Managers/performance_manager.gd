@@ -35,7 +35,12 @@ func _notification(what: int) -> void:
 		_reset_window()
 
 func _process(_delta: float) -> void:
-	if not GameState.is_recording and not GameState.is_processing_recording and not GameState.is_exporting:
+	if not FeatureFlags.performance_adjuster_enabled:
+		_slow_windows = 0
+		_set_quality(false)
+		if not diagnostics_enabled:
+			return
+	elif not GameState.is_recording and not GameState.is_processing_recording and not GameState.is_exporting:
 		var lightweight: bool = GameState.performance_mode == Mode.LIGHTWEIGHT or (GameState.performance_mode == Mode.AUTO and _slow_windows >= 2)
 		_set_quality(lightweight)
 	var now: int = Time.get_ticks_usec()
@@ -54,7 +59,7 @@ func record_frame(frame_ms: float) -> void:
 	if _elapsed < WINDOW_SECONDS:
 		return
 	var stats: Dictionary = summarize(_frames)
-	if GameState.performance_mode == Mode.AUTO:
+	if GameState.performance_mode == Mode.AUTO and FeatureFlags.performance_adjuster_enabled:
 		# Latch until a scene change or explicit mode change to prevent flapping.
 		if float(stats.p95) > SLOW_FRAME_MS:
 			_slow_windows += 1
@@ -136,6 +141,7 @@ func _load_preference() -> void:
 	GameState.performance_mode = mode
 
 func _set_quality(lightweight: bool) -> void:
+	lightweight = lightweight and FeatureFlags.performance_adjuster_enabled
 	if GameState.lightweight_graphics == lightweight:
 		return
 	GameState.lightweight_graphics = lightweight

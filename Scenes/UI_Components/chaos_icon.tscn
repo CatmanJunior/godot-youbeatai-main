@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c2pg35cd8uvsv"]
 
-[ext_resource type="Texture2D" uid="uid://bq4li42b0ls7w" path="res://Resources/Textures_New/Shapes/Outlines/SHAPES_Icon_Background.png" id="2_i8wtc"]
+[ext_resource type="Texture2D" uid="uid://bq4li42b0ls7w" path="res://Resources/UI/Shapes/Outlines/SHAPES_Icon_Background.png" id="2_i8wtc"]
 
 [node name="ChaosIcon" type="TextureRect" unique_id=131396460]
 self_modulate = Color(0.972549, 0.95686275, 0.8117647, 1)

@@ -18,7 +18,7 @@ run/max_fps=60
 run/delta_smoothing=false
 boot_splash/bg_color=Color(0.05882353, 0.078431375, 0.19215687, 1)
 boot_splash/stretch_mode=3
-boot_splash/image="uid://cmv4ornhe2tof"
+boot_splash/image="res://Resources/Backgrounds/RitmeRobotBanner.png"
 config/icon="uid://bw7qlsn2o2s82"
 
 [audio]
@@ -33,6 +33,7 @@ driver/mix_rate=22050
 
 EventBus="*uid://bj8qgtrwxpsxm"
 GameState="*res://Scripts/Global/game_state.gd"
+FeatureFlags="*res://Scripts/Global/feature_flags.gd"
 SongState="*res://Scripts/Global/song_state.gd"
 TTSHelper="*res://Scripts/Global/tts_helper.gd"
 FFT="*uid://xq15anvbve8x"

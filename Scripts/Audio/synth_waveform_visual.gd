@@ -17,6 +17,12 @@ func _init(p_line: Line2D, p_points: int = 100, p_base_dist: int = 280, p_volume
 	reversed = p_reversed
 
 
+func duplicate_visualizer() -> SynthWaveform:
+	var copy := SynthWaveform.new(line, points, base_dist, volume_dist, reversed)
+	copy.offsets = offsets.duplicate()
+	return copy
+
+
 func update_line(samples: PackedFloat32Array, rate: float, length: float) -> void:
 	if not line:
 		return

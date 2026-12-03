@@ -22,6 +22,8 @@ var timer_wait_time: float = 1.5
 ## Number of beats elapsed since the SYNTH capture truly started. Used to stop
 ## the recording on the same beat clock the beat-ring pointer follows.
 var _synth_beats_recorded: int = 0
+var _song_beats_recorded: int = 0
+var _song_beats_to_record: int = 0
 
 func _ready() -> void:
 	EventBus.record_button_toggled.connect(_on_recording_button_toggled)
@@ -48,7 +50,12 @@ func _handle_recording(delta: float) -> void:
 		if not current_recording_data.has_detected_sound:
 			return
 
-	current_recording_data.actual_recording_length += delta
+	if current_recording_data.track_type == TrackData.TrackType.SONG:
+		current_recording_data.actual_recording_length = (
+			(float(_song_beats_recorded) + GameState.beat_progress) * SongState.beat_duration
+		)
+	else:
+		current_recording_data.actual_recording_length += delta
 
 	recording_sample_button.update_button(current_recording_data.get_recording_progress())
 
@@ -60,7 +67,7 @@ func _handle_recording(delta: float) -> void:
 	if current_recording_data.track_data.track_type == TrackData.TrackType.SONG:
 		song_recording_progress_bar.value = current_recording_data.get_recording_progress()
 
-	if current_recording_data.track_type != TrackData.TrackType.SYNTH and current_recording_data.get_recording_progress() >= 1.0:
+	if current_recording_data.track_type == TrackData.TrackType.SAMPLE and current_recording_data.get_recording_progress() >= 1.0:
 		print("Max recording length reached, stopping recording.")
 		_stop_recording()
 
@@ -105,18 +112,23 @@ func _start_recording() -> void:
 	elif current_recording_data.track_type == TrackData.TrackType.SONG:
 		GameState.song_mode_active = false
 		GameState.metronome_enabled = true
+		EventBus.section_switch_requested.emit(0)
 		EventBus.countdown_show_requested.emit()
 		EventBus.playing_change_requested.emit(true) # start playing
 
-		timer_wait_time = BeatManager.calculate_time_until_top()
-		timer = get_tree().create_timer(timer_wait_time)
-		await timer.timeout
-		if current_recording_data != pending:
-			return
+		while true:
+			var beat: int = await EventBus.beat_triggered
+			if current_recording_data != pending:
+				return
+			if beat == 0:
+				break
 		GameState.song_mode_active = true
 		GameState.metronome_enabled = false
 		EventBus.section_switch_requested.emit(0) # switch to first section to ensure recording starts from the beginning
 		EventBus.countdown_close_requested.emit()
+		_song_beats_recorded = 0
+		_song_beats_to_record = SongState.beats_per_section * SongState.section_count()
+		current_recording_data.max_recording_length = _calculate_max_recording_length(TrackData.TrackType.SONG)
 
 	elif current_recording_data.track_type == TrackData.TrackType.SAMPLE:
 		timer = get_tree().create_timer(timer_wait_time)
@@ -186,17 +198,20 @@ func _synth_extra_beats() -> int:
 
 #------------------Event Handlers----------------------
 func _on_beat_triggered_during_record(_beat: int) -> void:
-	# Stop a SYNTH recording after exactly one full section, measured on the
-	# beat clock so the captured length matches the visible loop.
 	if not GameState.is_recording or current_recording_data == null:
 		return
 	if current_recording_data.state != RecordingData.State.RECORDING:
 		return
-	if current_recording_data.track_type != TrackData.TrackType.SYNTH:
-		return
-	_synth_beats_recorded += 1
-	if _synth_beats_recorded >= SongState.beats_per_section + _synth_extra_beats():
-		_stop_recording()
+	match current_recording_data.track_type:
+		TrackData.TrackType.SYNTH:
+			_synth_beats_recorded += 1
+			if _synth_beats_recorded >= SongState.beats_per_section + _synth_extra_beats():
+				_stop_recording()
+		TrackData.TrackType.SONG:
+			_song_beats_recorded += 1
+			if _song_beats_recorded >= _song_beats_to_record:
+				current_recording_data.actual_recording_length = current_recording_data.max_recording_length
+				_stop_recording()
 
 func _on_recording_button_toggled(toggled: bool) -> void:
 	if GameState.is_recording:

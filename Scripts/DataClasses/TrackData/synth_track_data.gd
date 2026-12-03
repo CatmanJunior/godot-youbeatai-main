@@ -45,5 +45,5 @@ func duplicate_track() -> TrackData:
 	if sequence:
 		copy.sequence = sequence.duplicate_sequence()
 	if synth_waveform_visualizer:
-		copy.synth_waveform_visualizer = synth_waveform_visualizer
+		copy.synth_waveform_visualizer = synth_waveform_visualizer.duplicate_visualizer()
 	return copy

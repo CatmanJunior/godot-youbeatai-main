@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://1drhlix6kj7f"]
 
-[ext_resource type="Texture2D" uid="uid://btqdvx8c68vf7" path="res://Resources/Textures_New/Backgrounds/_0003_BG-720p.png" id="2_8y37b"]
-[ext_resource type="Texture2D" uid="uid://bswdtrs8bvqo3" path="res://Resources/Textures_New/Backgrounds/Gradient Top Purple_720p.png" id="3_g8u14"]
+[ext_resource type="Texture2D" uid="uid://btqdvx8c68vf7" path="res://Resources/Backgrounds/_0003_BG-720p.png" id="2_8y37b"]
+[ext_resource type="Texture2D" uid="uid://bswdtrs8bvqo3" path="res://Resources/Backgrounds/Gradient Top Purple_720p.png" id="3_g8u14"]
 
 [node name="BackGround" type="Control" unique_id=615418117]
 layout_mode = 3

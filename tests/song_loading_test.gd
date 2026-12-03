@@ -60,6 +60,7 @@ func _run() -> void:
 	_check_waveforms(false)
 	EventBus.section_switch_requested.emit(1)
 	_check_waveforms(true)
+	_check_copied_waveforms()
 
 	var empty_song: SongData = _make_song()
 	empty_song.chosen_emoij = ""
@@ -191,6 +192,47 @@ func _check_waveforms(recorded: bool) -> void:
 	_check(is_equal_approx(visualizer.progress_bars[0].value, 0.0 if recorded else 1.0), "Placeholder and waveform never overlap")
 	_check(not visualizer.waveform_lines[1].visible, "Unrecorded second synth has no stale waveform")
 	_check(is_equal_approx(visualizer.progress_bars[1].value, 1.0), "Unrecorded second synth keeps placeholder")
+
+
+func _check_copied_waveforms() -> void:
+	var visualizer: TrackWaveformVisualizer = get_tree().current_scene.get_node("UserInterface/BeatRing/Waveform_visualisers")
+	var synth_index: int = SectionData.SAMPLE_TRACKS_PER_SECTION
+	var wav: AudioStreamWAV = SongState.sections[1].tracks[synth_index].recorded_audio_stream as AudioStreamWAV
+
+	EventBus.section_switch_requested.emit(0)
+	EventBus.section_copy_requested.emit()
+	EventBus.section_switch_requested.emit(1)
+	EventBus.section_paste_requested.emit()
+	var copied_track: SynthTrackData = SongState.current_section.tracks[synth_index] as SynthTrackData
+	var recording := RecordingData.new(copied_track, wav)
+	copied_track.recorded_audio_stream = wav
+	visualizer.update_waveform(recording)
+	visualizer.reset_progress_bar(recording)
+	EventBus.section_switch_requested.emit(0)
+	var source_track: SynthTrackData = SongState.current_section.tracks[synth_index] as SynthTrackData
+	_check(source_track.synth_waveform_visualizer.offsets.is_empty(), "Recording in pasted section does not change empty source")
+	_check_waveforms(false)
+	source_track.synth_waveform_visualizer.offsets = copied_track.synth_waveform_visualizer.offsets.duplicate()
+	EventBus.section_switch_requested.emit(0)
+	_check_waveforms(false)
+	source_track.synth_waveform_visualizer.offsets.clear()
+	EventBus.section_switch_requested.emit(1)
+	_check_waveforms(true)
+
+	var original_offsets: PackedVector2Array = copied_track.synth_waveform_visualizer.offsets.duplicate()
+	EventBus.section_copy_requested.emit()
+	EventBus.section_switch_requested.emit(0)
+	EventBus.section_paste_requested.emit()
+	_check_waveforms(true)
+	var new_track: SynthTrackData = SongState.current_section.tracks[synth_index] as SynthTrackData
+	var new_wav := AudioStreamWAV.new()
+	new_wav.format = AudioStreamWAV.FORMAT_8_BITS
+	new_wav.data = PackedByteArray([255, 255, 255, 255])
+	new_track.recorded_audio_stream = new_wav
+	visualizer.update_waveform(RecordingData.new(new_track, new_wav))
+	_check(new_track.synth_waveform_visualizer.offsets != original_offsets, "New recording changes copied waveform")
+	EventBus.section_switch_requested.emit(1)
+	_check(visualizer.waveform_lines[0].points == original_offsets, "Recording in pasted section preserves source waveform")
 
 
 func _check(condition: bool, message: String) -> void:

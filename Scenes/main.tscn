@@ -44,7 +44,7 @@
 [ext_resource type="PackedScene" uid="uid://jsbttb3fa3uy" path="res://Scenes/UI_Components/email_prompt.tscn" id="52_1semv"]
 [ext_resource type="PackedScene" uid="uid://caqcrls6ynrlt" path="res://Scenes/UI_Components/count_down.tscn" id="52_6ml46"]
 [ext_resource type="AudioStream" uid="uid://68v8ks153pak" path="res://Resources/Audio/kick.wav" id="52_ojylq"]
-[ext_resource type="Texture2D" uid="uid://dy2xx2vdev35q" path="res://Resources/Textures_New/back.png" id="53_2daye"]
+[ext_resource type="Texture2D" uid="uid://dy2xx2vdev35q" path="res://Resources/Icons/back.png" id="53_2daye"]
 [ext_resource type="AudioStream" uid="uid://cnyej43x46lnm" path="res://Resources/Audio/clap.wav" id="53_fle1e"]
 [ext_resource type="Script" uid="uid://3umf8tthk01s" path="res://Scripts/Tutorial/UIVisibilityListener.gd" id="54_2daye"]
 [ext_resource type="Script" uid="uid://bhyonrmhfadlg" path="res://Scripts/Exporters/Export_ui.gd" id="54_gsvbx"]

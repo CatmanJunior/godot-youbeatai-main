@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://c0bwj08madm3f" path="res://Themes/default_theme.tres" id="1_d8lm4"]
 [ext_resource type="Script" uid="uid://j1230pjek5xd" path="res://Scripts/UI/confirmation_prompt.gd" id="1_u3del"]
-[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/Textures_New/prompt_background.png" id="2_66eip"]
+[ext_resource type="Texture2D" uid="uid://cgbool4auf0vy" path="res://Resources/UI/prompt_background.png" id="2_66eip"]
 [ext_resource type="FontFile" uid="uid://dn5h0rdrjr8i5" path="res://Fonts/KOMIKAX_.ttf" id="4_kw8wd"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aqgau"]

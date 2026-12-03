@@ -32,6 +32,11 @@ func _run() -> void:
 	var clock: BeatManager = scene.get_node("Managers/BeatManager")
 	clock.set_process(false)
 	PerformanceSettings.set_process(false)
+	if OS.get_cmdline_user_args().has("--song-recording-test"):
+		await _test_song_recording(scene)
+		print("Song recording regression tests: %s" % ("PASS" if _failures == 0 else "%d failures" % _failures))
+		get_tree().quit(0 if _failures == 0 else 1)
+		return
 	_test_settings(scene.get_node("UserInterface/SettingsPanel"))
 	_test_ring(scene.get_node("UserInterface/BeatRing"))
 	_test_clock(clock)
@@ -40,6 +45,7 @@ func _run() -> void:
 	_test_waveform()
 	_test_silent_layers(scene.get_node("Managers/AudioManagers/AudioPlayerManager"))
 	_test_recording(scene)
+	await _test_song_recording(scene)
 	await _test_export_interruption(scene)
 	_test_quality()
 	EventBus.all_players_stop_requested.emit()
@@ -269,6 +275,47 @@ func _test_recording(scene: Node) -> void:
 	EventBus.section_switch_requested.emit(0)
 	EventBus.status_message_requested.disconnect(callback)
 
+func _test_song_recording(scene: Node) -> void:
+	var recorder: RecorderScript = scene.get_node("Managers/AudioManagers/TrackRecorder")
+	var original_loop_count: int = SongState.sections[0].loop_count
+	var original_stream: AudioStream = SongState.song_track.recorded_audio_stream
+	var original_recording: RecordingData = SongState.song_track.recording_data
+	var microphone: MicrophoneRecorder = scene.get_node("Managers/AudioManagers/MicrophoneCapture")
+	EventBus.recording_started.disconnect(microphone._start_recording)
+	EventBus.stop_recording_requested.disconnect(microphone._stop_recording)
+	SongState.sections[0].loop_count = 2
+	EventBus.playing_change_requested.emit(false)
+	EventBus.track_selected.emit(SongTrackData.SONG_TRACK_INDEX)
+	EventBus.section_switch_requested.emit(1)
+	recorder._start_recording()
+	_check(recorder.current_recording_data.state == RecordingData.State.NOT_STARTED, "Song capture waits for the countdown boundary")
+	EventBus.beat_triggered.emit(1)
+	_check(recorder.current_recording_data.state == RecordingData.State.NOT_STARTED, "Song capture does not start on an intermediate beat")
+	EventBus.pre_beat_triggered.emit(0)
+	EventBus.beat_triggered.emit(0)
+	_check(recorder.current_recording_data.state == RecordingData.State.RECORDING, "Song capture starts on the loop boundary")
+	_check(SongState.current_section_index == 0 and GameState.loop_cursor == 0, "Song capture starts at the first section and loop")
+	var beats: int = SongState.beats_per_section * SongState.section_count()
+	_check(recorder._song_beats_to_record == beats, "Song capture includes repeated sections")
+	recorder._handle_recording(recorder.current_recording_data.max_recording_length * 2.0)
+	_check(GameState.is_recording, "Elapsed frame time cannot stop song capture before the final beat")
+	for step: int in range(1, beats):
+		var beat: int = step % SongState.beats_per_section
+		EventBus.pre_beat_triggered.emit(beat)
+		EventBus.beat_triggered.emit(beat)
+	_check(GameState.is_recording and SongState.current_section_index == SongState.sections.size() - 1, "Song capture reaches the final section")
+	EventBus.pre_beat_triggered.emit(0)
+	EventBus.beat_triggered.emit(0)
+	_check(not GameState.is_recording and recorder.current_recording_data == null, "Song capture stops at the end of the last loop")
+	SongState.sections[0].loop_count = original_loop_count
+	SongState.song_track.recorded_audio_stream = original_stream
+	SongState.song_track.recording_data = original_recording
+	EventBus.playing_change_requested.emit(false)
+	EventBus.track_selected.emit(0)
+	EventBus.recording_started.connect(microphone._start_recording)
+	EventBus.stop_recording_requested.connect(microphone._stop_recording)
+	await get_tree().process_frame
+
 func _test_export_interruption(scene: Node) -> void:
 	var exporter: Exporter = scene.get_node("Managers/Exporter")
 	var ui: ExportUI = scene.get_node("Managers/Exporter/ExportUI")
@@ -293,9 +340,20 @@ func _test_export_interruption(scene: Node) -> void:
 	EventBus.export_recording_requested.disconnect(callback)
 
 func _test_quality() -> void:
+	var feature_was_enabled: bool = FeatureFlags.performance_adjuster_enabled
+	FeatureFlags.performance_adjuster_enabled = false
 	GameState.performance_mode = 0
 	GameState.lightweight_graphics = false
 	PerformanceSettings._slow_windows = 0
+	PerformanceSettings._reset_window()
+	for i: int in range(200):
+		PerformanceSettings.record_frame(35.0)
+	PerformanceSettings._process(0.0)
+	_check(not GameState.lightweight_graphics, "Disabled feature flag prevents automatic downgrade")
+	var robot: Node = get_tree().current_scene.get_node("UserInterface/Robot/Robot")
+	EventBus.performance_quality_changed.emit(true)
+	_check(robot.viewport_container.stretch_shrink == 1, "Disabled feature flag prevents robot viewport downscaling")
+	FeatureFlags.performance_adjuster_enabled = true
 	PerformanceSettings._reset_window()
 	for i: int in range(200):
 		PerformanceSettings.record_frame(35.0)
@@ -311,7 +369,6 @@ func _test_quality() -> void:
 	GameState.is_recording = false
 	PerformanceSettings._process(0.0)
 	_check(GameState.lightweight_graphics, "Pending quality applies safely")
-	var robot: Node = get_tree().current_scene.get_node("UserInterface/Robot/Robot")
 	_check(robot.viewport_container.stretch_shrink == 2, "Lightweight mode reduces actual robot viewport resolution")
 	PerformanceSettings._on_scene_changed()
 	PerformanceSettings.record_frame(35.0)
@@ -336,6 +393,8 @@ func _test_quality() -> void:
 		PerformanceSettings._load_preference()
 		_check(GameState.performance_mode == 1, "Manual preference reloads from disk")
 		EventBus.performance_mode_requested.emit(0)
+	FeatureFlags.performance_adjuster_enabled = feature_was_enabled
+	PerformanceSettings._set_quality(false)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

@@ -1,6 +1,13 @@
 ## YouBeatAi
 This is a game aimed at dutch children around 10 years old for making drum loops.
 
+## Image assets
+Project images are organized in `Resources/Icons`, `Resources/Backgrounds`,
+`Resources/UI`, `Resources/Textures`, and `Resources/Sprites`. Klappy's 3D
+material textures remain in `Resources/Klappy/Textures`. Images and design
+files with no known project references are kept under `Unused/Images`, with
+their original folder structure and Godot import settings.
+
 ## Saving and loading
 Songs can be saved and opened as `.ritme` files, including from the main menu.
 In Settings, use the circular floppy-disk button to save and the circular

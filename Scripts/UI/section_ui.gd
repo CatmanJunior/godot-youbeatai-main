@@ -124,8 +124,7 @@ func _on_song_loaded() -> void:
 		btn.queue_free()
 	section_buttons.clear()
 	for i in range(SongState.sections.size()):
-		if SongState.sections[i].tex:
-			_add_section_button(i, SongState.sections[i].tex)
+		_add_section_button(i, SongState.sections[i].tex)
 	_update_section_ui()
 
 func _on_section_added(new_section_index: int, tex: Texture2D) -> void:

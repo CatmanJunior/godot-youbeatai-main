@@ -103,7 +103,7 @@ func _on_recording_stopped(recording_data: RecordingData) -> void:
 		_fail_analysis()
 		return
 	if _audio_capture and _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
-		EventBus.recording_interrupted.emit()
+		_report_capture_overflow()
 		return
 	GameState.is_processing_recording = true
 	EventBus.recording_processing_changed.emit(true)
@@ -194,12 +194,11 @@ func _apply_voice_analyzer_settings() -> void:
 func _feed_voice_analyzer() -> void:
 	if _audio_capture == null or _voice_analyzer == null:
 		return
+	if _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
+		_report_capture_overflow()
+		return
 	var frames_available := _audio_capture.get_frames_available()
 	if frames_available <= 0:
-		return
-	if _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
-		EventBus.performance_sample.emit(&"capture_dropped_frames", float(_audio_capture.get_discarded_frames() - _capture_discarded_at_start))
-		EventBus.recording_interrupted.emit()
 		return
 	var started: int = Time.get_ticks_usec()
 	var stereo_buf := _audio_capture.get_buffer(mini(frames_available, CAPTURE_CHUNK_FRAMES))
@@ -207,6 +206,13 @@ func _feed_voice_analyzer() -> void:
 	var max_hops: int = MAX_HOPS_PER_FRAME if process_during_recording else 0
 	_voice_analyzer.push_samples(mono, max_hops, ANALYSIS_BUDGET_USEC)
 	EventBus.performance_sample.emit(&"capture_feed_ms", float(Time.get_ticks_usec() - started) / 1000.0)
+
+func _report_capture_overflow() -> void:
+	var discarded: int = _audio_capture.get_discarded_frames() - _capture_discarded_at_start
+	EventBus.performance_sample.emit(&"capture_dropped_frames", float(discarded))
+	EventBus.recording_interrupted.emit(
+		"Opname onderbroken: microfoonbuffer vol (%d audioframes verloren). Probeer opnieuw." % discarded
+	)
 
 func _finalize_voice_analysis(recording_data: RecordingData) -> void:
 	if _voice_analyzer and _voice_analyzer.is_active():

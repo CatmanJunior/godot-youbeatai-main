@@ -154,12 +154,11 @@ func _stop_recording() -> void:
 	current_recording_data = null
 	recording_sample_button.update_button(1.0)
 
-func _on_recording_interrupted() -> void:
+func _on_recording_interrupted(details: String) -> void:
 	if current_recording_data == null:
 		return
 	_cancel_recording()
-	push_warning("Recording interrupted by a timing gap or capture overflow.")
-	EventBus.status_message_requested.emit("De opname is onderbroken. Probeer het nog een keer.")
+	push_warning(details)
 
 func _cancel_recording() -> void:
 	if current_recording_data == null:

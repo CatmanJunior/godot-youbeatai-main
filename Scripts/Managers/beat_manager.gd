@@ -138,7 +138,9 @@ func _advance_clock(current_time: float) -> void:
 			EventBus.export_failed.emit("Het bewaren is onderbroken. Probeer het nog een keer.")
 		if GameState.is_recording:
 			var phase: float = GameState.beat_progress
-			EventBus.recording_interrupted.emit()
+			EventBus.recording_interrupted.emit(
+				"Opname onderbroken: timingvertraging (%.0f ms sinds laatste stap, %d stappen verstreken). Probeer opnieuw." % [elapsed_ms, steps]
+			)
 			beat_elapsed = phase * beat_duration * (1.0 + _get_swing_offset())
 			last_beat_time = current_time - beat_elapsed * 1000.0
 			_update_progress()

@@ -56,7 +56,7 @@ signal beat_seek_requested(beat: int)
 ## Advance section state before notifying players of the recovered position.
 signal transport_loops_skipped(loops: int)
 signal transport_resynchronised(skipped_steps: int, loops: int)
-signal recording_interrupted()
+signal recording_interrupted(details: String)
 signal recording_cancelled()
 signal recording_processing_changed(active: bool)
 signal status_message_requested(message: String)

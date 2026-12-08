@@ -236,7 +236,11 @@ func _test_silent_layers(audio: AudioPlayerManager) -> void:
 func _test_recording(scene: Node) -> void:
 	var recorder: RecorderScript = scene.get_node("Managers/AudioManagers/TrackRecorder")
 	var synth: SynthRecorderScript = scene.get_node("Managers/AudioManagers/SynthRecorder")
+	var clock: BeatManager = scene.get_node("Managers/BeatManager")
 	var status: SavingLabelScript = scene.get_node("UserInterface/SavingLabel")
+	var recording_error: Label = scene.get_node("RecordingErrorOverlay/RecordingErrorLabel")
+	var error_messages_were_enabled: bool = FeatureFlags.recording_error_messages_enabled
+	FeatureFlags.recording_error_messages_enabled = true
 	var messages: Array[String] = []
 	var callback: Callable = func(message: String) -> void: messages.append(message)
 	EventBus.status_message_requested.connect(callback)
@@ -247,10 +251,46 @@ func _test_recording(scene: Node) -> void:
 	recorder.current_recording_data = RecordingData.new(track)
 	recorder.pre_recording_volume = AudioServer.get_bus_volume_db(0)
 	GameState.is_recording = true
-	EventBus.recording_interrupted.emit()
+	clock.current_beat = 0
+	clock.last_beat_time = 1000.0
+	clock._advance_clock(1375.0)
 	_check(not GameState.is_recording and recorder.current_recording_data == null, "Interrupted recording clears capture state")
 	_check(track.recording_data == previous and track.recorded_audio_stream == previous.audio_stream, "Interrupted recording preserves previous take")
-	_check(messages.size() == 1 and status.visible, "Recording interruption still shows retry feedback")
+	_check(recording_error.visible and "timingvertraging" in recording_error.text and "375 ms" in recording_error.text, "Timing interruption shows its diagnostic")
+	var error_rect: Rect2 = recording_error.get_global_rect()
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	_check(error_rect.end.y <= viewport_size.y and error_rect.end.y >= viewport_size.y - 20.0, "Recording diagnostic is at the bottom of the viewport")
+	_check(messages.is_empty() and not status.visible, "Recording diagnostics do not replace save notifications")
+	recorder.current_recording_data = RecordingData.new(track)
+	GameState.is_recording = true
+	synth._on_recording_started(recorder.current_recording_data)
+	synth._capture_discarded_at_start = synth._audio_capture.get_discarded_frames() - 7
+	synth._feed_voice_analyzer()
+	_check(not GameState.is_recording and recorder.current_recording_data == null, "Capture overflow cancels recording")
+	_check(recording_error.visible and "microfoonbuffer vol" in recording_error.text and "7 audioframes" in recording_error.text, "Capture overflow shows its diagnostic")
+	recorder.current_recording_data = RecordingData.new(track, _make_wav())
+	GameState.is_recording = true
+	synth._on_recording_started(recorder.current_recording_data)
+	synth._capture_discarded_at_start = synth._audio_capture.get_discarded_frames() - 9
+	synth._on_recording_stopped(recorder.current_recording_data)
+	_check(not GameState.is_recording and "9 audioframes" in recording_error.text, "Capture overflow at stop shows its diagnostic")
+	_check(track.recording_data == previous and track.recorded_audio_stream == previous.audio_stream, "Capture overflow preserves previous take")
+	recording_error.call("_process", 15.1)
+	_check(not recording_error.visible, "Recording diagnostic expires after its display time")
+	FeatureFlags.recording_error_messages_enabled = false
+	recorder.current_recording_data = RecordingData.new(track)
+	GameState.is_recording = true
+	clock.current_beat = 0
+	clock.last_beat_time = 1000.0
+	clock._advance_clock(1375.0)
+	_check(not recording_error.visible and not GameState.is_recording and recorder.current_recording_data == null, "Disabled diagnostics do not prevent recording cancellation")
+	FeatureFlags.recording_error_messages_enabled = true
+	EventBus.recording_interrupted.emit("Test diagnostic")
+	_check(recording_error.visible, "Re-enabled diagnostics are shown")
+	FeatureFlags.recording_error_messages_enabled = false
+	recording_error.call("_process", 0.0)
+	_check(not recording_error.visible, "Disabling diagnostics hides an existing message")
+	FeatureFlags.recording_error_messages_enabled = error_messages_were_enabled
 	messages.clear()
 	status._process(4.1)
 	var completed := RecordingData.new(track, _make_wav())

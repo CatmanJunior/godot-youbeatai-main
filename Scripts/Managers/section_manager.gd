@@ -72,6 +72,8 @@ func add_section(section_index: int, tex: Texture2D) -> void:
 		push_warning("Invalid section index %d, cannot add." % section_index)
 		return
 	# Create a new SectionData instance and populate its default tracks
+	if tex == null and initial_sections.size() > 0:
+		tex = initial_sections[0]
 	var new_section: SectionData = SectionData.new(tex, section_index)
 	new_section.create_default_tracks()
 	# should this be here?

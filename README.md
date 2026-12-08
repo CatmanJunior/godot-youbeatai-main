@@ -24,5 +24,9 @@ Start-Process -FilePath 'D:\Godot 4.6\godot.exe' -ArgumentList '--headless', '--
 ```
 These checks do not replace manual audio, microphone, or browser file-picker testing.
 
+Recording interruption diagnostics appear at the bottom of the game screen by
+default. Set `recording_error_messages_enabled` in `Scripts/Global/feature_flags.gd`
+to `false` to hide them; interruption warnings remain in the log.
+
 ## Showcase
 ![screen](https://github.com/user-attachments/assets/f37d486a-914c-4772-9687-fbb7b4aad2cd)

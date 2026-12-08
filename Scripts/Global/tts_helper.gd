@@ -26,8 +26,8 @@ func init():
 	if not OS.has_feature("web"):
 		return
 	
-	# try to speak, it wont play but will enable the tts
-	speak("test", BASE_RATE, 100)
+	# A silent utterance initializes TTS on web without playing the test line.
+	speak("test", BASE_RATE, 0)
 	await get_tree().process_frame
 	stop_speaking()
 

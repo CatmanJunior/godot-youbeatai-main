@@ -106,6 +106,30 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="RecordingProcessingLabel" type="Label" parent="RecordingErrorOverlay"]
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 60.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Panel" type="Panel" parent="RecordingErrorOverlay/RecordingProcessingLabel"]
+show_behind_parent = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="Managers" type="Node" parent="." unique_id=205411252]
 script = ExtResource("1_2060n")
 
@@ -135,10 +159,10 @@ song_recording_progress_bar = NodePath("../../../UserInterface/SwitchSectionButt
 recording_sample_button = NodePath("../../../UserInterface/ChaosPad/ChaosPadTriangle/ChaosButtonMic")
 waveform_visualizer = NodePath("../../../UserInterface/BeatRing/Waveform_visualisers")
 
-[node name="SynthRecorder" type="Node" parent="Managers/AudioManagers" unique_id=30698243 node_paths=PackedStringArray("waveform_visualizer")]
+[node name="SynthRecorder" type="Node" parent="Managers/AudioManagers" unique_id=30698243 node_paths=PackedStringArray("waveform_visualizer", "processing_label")]
 script = ExtResource("21_my4ki")
-process_during_recording = false
 waveform_visualizer = NodePath("../../../UserInterface/BeatRing/Waveform_visualisers")
+processing_label = NodePath("../../../RecordingErrorOverlay/RecordingProcessingLabel")
 
 [node name="SoundBankLoader" type="Node" parent="Managers/AudioManagers" unique_id=1437890393]
 script = ExtResource("29_s8vy0")

@@ -70,6 +70,8 @@ func play_chord(intervals, duration = 0.5) -> void:
 	for i in range(intervals.size()):
 		channel_note_on(t, 0, base_note.id + intervals[i], 0.5)
 		channel_note_off(t + duration, 0, base_note.id + intervals[i])
+	if not intervals.is_empty():
+		EventBus.chord_played.emit()
 
 func on_chord_major(offset = 0, duration=0.5) -> void:
 	play_chord([0 + offset, 4 + offset, 7 + offset], duration)

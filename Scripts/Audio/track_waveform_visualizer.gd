@@ -19,6 +19,8 @@ var _countdown_total_time: float = 0.0
 var _countdown_bar_index: int = -1
 
 var _sample_track_amount: int = SectionData.SAMPLE_TRACKS_PER_SECTION  # Number of sample tracks to offset synth track indices
+var _preview_recording: RecordingData = null
+var _preview_offsets: PackedVector2Array = PackedVector2Array()
 
 func _ready() -> void:
 	for i in range(progress_bars.size()):
@@ -70,6 +72,11 @@ func _on_section_switched(new_section_data: SectionData) -> void:
 			waveform_lines[i].visible = has_waveform
 		if i < progress_bars.size() and progress_bars[i]:
 			progress_bars[i].value = 0.0 if track.recorded_audio_stream != null else 1.0
+		if _preview_recording and _preview_recording.track_data == track and waveform_lines[i]:
+			waveform_lines[i].points = _preview_offsets
+			waveform_lines[i].visible = true
+			if i < progress_bars.size() and progress_bars[i]:
+				progress_bars[i].value = 0.0
 
 func refresh_current_section() -> void:
 	if not SongState.sections.is_empty():
@@ -140,6 +147,24 @@ func set_waveform_visible(rec_data: RecordingData, visible: bool) -> void:
 	var track_index = rec_data.track_data.index - _sample_track_amount
 	if track_index >= 0 and track_index < waveform_lines.size() and waveform_lines[track_index]:
 		waveform_lines[track_index].visible = visible
+
+
+func show_recording_preview(rec_data: RecordingData) -> void:
+	var visualizer: SynthWaveform = rec_data.track_data.synth_waveform_visualizer
+	if visualizer == null:
+		push_error("TrackWaveformVisualizer: no visualizer for recorded track.")
+		return
+	var preview: SynthWaveform = visualizer.duplicate_visualizer()
+	preview.update_from_wav(rec_data.audio_stream)
+	_preview_recording = rec_data
+	_preview_offsets = preview.offsets
+	refresh_current_section()
+
+
+func clear_recording_preview() -> void:
+	_preview_recording = null
+	_preview_offsets = PackedVector2Array()
+	refresh_current_section()
 
 
 func update_waveform(rec_data: RecordingData) -> void:

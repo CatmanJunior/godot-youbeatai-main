@@ -45,6 +45,7 @@ func _run() -> void:
 	_test_waveform()
 	_test_silent_layers(scene.get_node("Managers/AudioManagers/AudioPlayerManager"))
 	_test_recording(scene)
+	await _test_preview_playback(scene)
 	await _test_song_recording(scene)
 	await _test_export_interruption(scene)
 	_test_quality()
@@ -239,6 +240,8 @@ func _test_recording(scene: Node) -> void:
 	var clock: BeatManager = scene.get_node("Managers/BeatManager")
 	var status: SavingLabelScript = scene.get_node("UserInterface/SavingLabel")
 	var recording_error: Label = scene.get_node("RecordingErrorOverlay/RecordingErrorLabel")
+	var processing_label: Label = scene.get_node("RecordingErrorOverlay/RecordingProcessingLabel")
+	var visualizer: TrackWaveformVisualizer = scene.get_node("UserInterface/BeatRing/Waveform_visualisers")
 	var error_messages_were_enabled: bool = FeatureFlags.recording_error_messages_enabled
 	FeatureFlags.recording_error_messages_enabled = true
 	var messages: Array[String] = []
@@ -294,13 +297,31 @@ func _test_recording(scene: Node) -> void:
 	messages.clear()
 	status._process(4.1)
 	var completed := RecordingData.new(track, _make_wav())
+	var previous_offsets: PackedVector2Array = track.synth_waveform_visualizer.offsets.duplicate()
 	synth._on_recording_started(completed)
 	synth._on_recording_stopped(completed)
-	_check(GameState.is_processing_recording and synth._post_stop_processing_active, "Conversion still starts without an overlay")
-	_check(messages.is_empty() and not status.visible, "Starting conversion does not show a processing overlay")
+	_check(GameState.is_processing_recording and synth._preview_active and not synth._post_stop_processing_active, "Recording plays before note conversion")
+	_check(synth._preview_player.playing and synth._preview_player.stream == completed.audio_stream, "Preview plays finalized recording")
+	_check(processing_label.visible and "Luister" in processing_label.text, "Preview has a listening message")
+	_check(visualizer.waveform_lines[0].visible and visualizer.waveform_lines[0].points == visualizer._preview_offsets and not visualizer._preview_offsets.is_empty(), "Preview waveform appears immediately")
+	_check(track.recording_data == previous and track.synth_waveform_visualizer.offsets == previous_offsets, "Preview preserves the previous take")
 	recorder._start_recording()
 	_check(recorder.current_recording_data == null, "New recording cannot synchronously flush analysis")
-	_check(messages.is_empty() and not status.visible, "Busy recording requests do not show a processing overlay")
+	EventBus.section_switch_requested.emit(1)
+	_check(visualizer.waveform_lines[0].points != visualizer._preview_offsets, "Preview does not appear in another section")
+	EventBus.section_switch_requested.emit(0)
+	_check(visualizer.waveform_lines[0].points == visualizer._preview_offsets, "Preview returns when switching back")
+	EventBus.recording_cancelled.emit()
+	_check(not synth._preview_player.playing and not processing_label.visible and not GameState.is_processing_recording, "Cancelling preview stops playback and clears feedback")
+	_check(track.recording_data == previous and track.synth_waveform_visualizer.offsets == previous_offsets, "Cancelling preview preserves the previous take")
+	completed = RecordingData.new(track, _make_wav())
+	synth._on_recording_started(completed)
+	synth._on_recording_stopped(completed)
+	synth._preview_player.stop()
+	synth._preview_player.finished.emit()
+	_check(not synth._preview_active and synth._post_stop_processing_active, "Conversion starts after playback finishes")
+	_check(processing_label.visible and "noten" in processing_label.text, "Conversion has a processing message")
+	_check(messages.is_empty() and not status.visible, "Recording feedback does not replace save notifications")
 	EventBus.saving_completed.emit("user://test.ritme")
 	_check(status.visible, "Save confirmations remain visible during conversion")
 	status._process(4.1)
@@ -309,11 +330,38 @@ func _test_recording(scene: Node) -> void:
 	var sequence := Sequence.new([])
 	synth._emit_sequence_ready(sequence, completed)
 	_check(track.recording_data == completed and track.sequence != null, "Completion updates its original section after switching")
-	_check(not GameState.is_processing_recording and messages.is_empty() and not status.visible, "Conversion completes without a completion overlay")
+	_check(not GameState.is_processing_recording and not processing_label.visible and messages.is_empty() and not status.visible, "Conversion clears its feedback on completion")
 	track.sequence.free()
 	track.sequence = null
 	EventBus.section_switch_requested.emit(0)
 	EventBus.status_message_requested.disconnect(callback)
+
+func _test_preview_playback(scene: Node) -> void:
+	var synth: SynthRecorderScript = scene.get_node("Managers/AudioManagers/SynthRecorder")
+	var track: SynthTrackData = SongState.get_track(0, 4) as SynthTrackData
+	for offline: bool in [false, true]:
+		synth.use_voice_processor = offline
+		var completed := RecordingData.new(track, _make_wav())
+		synth._on_recording_started(completed)
+		if not offline:
+			var samples := PackedFloat32Array()
+			samples.resize(4096)
+			synth._voice_analyzer.push_samples(samples, 0)
+		synth._on_recording_stopped(completed)
+		await get_tree().create_timer(0.1).timeout
+		_check(synth._preview_active and not synth._post_stop_processing_active, "No note conversion starts during playback")
+		if not offline:
+			_check(synth._voice_analyzer._hops_processed == 0, "No notes are analyzed during playback")
+		var deadline: int = Time.get_ticks_msec() + 10000
+		while GameState.is_processing_recording and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		_check(not GameState.is_processing_recording and track.recording_data == completed and track.sequence != null, "Playback completion automatically runs and commits analysis")
+		if GameState.is_processing_recording:
+			synth._cleanup_voice_analyzer()
+		if track.sequence:
+			track.sequence.free()
+			track.sequence = null
+	synth.use_voice_processor = false
 
 func _test_song_recording(scene: Node) -> void:
 	var recorder: RecorderScript = scene.get_node("Managers/AudioManagers/TrackRecorder")

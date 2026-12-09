@@ -1,6 +1,6 @@
 extends Node
 
-const NOTES: Notes = preload("res://Experimental/VoiceToSynth/notes.tres")
+const NOTES: Notes = preload("res://Scripts/VoiceAnalyzer/notes.tres")
 const RECORDING_GRACE_FACTOR: float = 1.2
 const RECORDING_FALLBACK_BEATS: float = 2.0
 ## Minimum extra beats captured beyond the section length for SYNTH recordings.

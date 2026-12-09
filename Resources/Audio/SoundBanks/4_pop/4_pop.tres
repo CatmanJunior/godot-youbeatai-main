@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://duu4xfosamul2"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_aybms"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_aybms"]
 [ext_resource type="AudioStream" uid="uid://dhhjbk72kgmfo" path="res://Resources/Audio/SoundBanks/4_pop/Clap Modern.wav" id="1_p18ot"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_8kq63"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_8kq63"]
 [ext_resource type="AudioStream" uid="uid://bjbinjdadad4r" path="res://Resources/Audio/SoundBanks/4_pop/mineur/Clap DoubleDutch 3.wav" id="2_rv86u"]
 [ext_resource type="AudioStream" uid="uid://bv2qaff10jto7" path="res://Resources/Audio/SoundBanks/4_pop/ClosedHH Modern 2.wav" id="2_wywju"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_6s00r"]

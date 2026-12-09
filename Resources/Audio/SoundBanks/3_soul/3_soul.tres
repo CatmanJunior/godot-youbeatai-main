@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://ckqnfrm43g84d"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_56xgr"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_56xgr"]
 [ext_resource type="AudioStream" uid="uid://b2ucgyavyitm0" path="res://Resources/Audio/SoundBanks/3_soul/Clap War.wav" id="1_e5i4u"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_1nctn"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_1nctn"]
 [ext_resource type="AudioStream" uid="uid://btp8vcdrsan0u" path="res://Resources/Audio/SoundBanks/3_soul/mineur/Clap Discaux.wav" id="2_b8dx6"]
 [ext_resource type="AudioStream" uid="uid://c7wniun1kc6k4" path="res://Resources/Audio/SoundBanks/3_soul/ClosedHH Gnarly 2.wav" id="2_xwq8a"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_qenxb"]

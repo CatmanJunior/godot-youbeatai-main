@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://c2bs0uksyhrls"]
 
 [ext_resource type="AudioStream" uid="uid://37so583ddl6y" path="res://Resources/Audio/SoundBanks/5_afrikaans/Clap Floating.wav" id="1_pktws"]
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_rw215"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_rw215"]
 [ext_resource type="AudioStream" uid="uid://bk4k6m401s56h" path="res://Resources/Audio/SoundBanks/5_afrikaans/ClosedHH Orion 1.wav" id="2_f2pa0"]
 [ext_resource type="AudioStream" uid="uid://b5kjk611wwpd8" path="res://Resources/Audio/SoundBanks/5_afrikaans/mineur/Clap Sambesi 2.wav" id="2_gk18y"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_mfi11"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_mfi11"]
 [ext_resource type="SoundFont" uid="uid://vyn1uvtvn73t" path="res://Resources/SoundFonts/Jvbass.sfo" id="3_0tynt"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_ttdg5"]
 [ext_resource type="AudioStream" uid="uid://cd8r8t31oxjpi" path="res://Resources/Audio/SoundBanks/5_afrikaans/mineur/Kick Fakesch 1.wav" id="4_0tynt"]

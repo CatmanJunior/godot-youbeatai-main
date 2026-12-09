@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://yqlugev118t2"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_io7hp"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_io7hp"]
 [ext_resource type="AudioStream" uid="uid://deffdhswfkqr8" path="res://Resources/Audio/SoundBanks/2_acoustisch/Clap AlphaCentauri 2.wav" id="1_l8cde"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_4deg6"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_4deg6"]
 [ext_resource type="AudioStream" uid="uid://dmldhvmoh85ji" path="res://Resources/Audio/SoundBanks/2_acoustisch/mineur/Clap Rooftop 1.wav" id="2_l8cde"]
 [ext_resource type="AudioStream" uid="uid://bbhrn06te3p5l" path="res://Resources/Audio/SoundBanks/2_acoustisch/ClosedHH Formula 1.wav" id="3_sfolf"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_xdn7q"]

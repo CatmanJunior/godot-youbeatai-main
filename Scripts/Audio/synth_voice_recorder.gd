@@ -11,12 +11,6 @@ const MAX_HOPS_PER_FRAME: int = 2
 const ANALYSIS_BUDGET_USEC: int = 6000
 const CAPTURE_CHUNK_FRAMES: int = 4096
 
-const NOTES: Notes = preload("res://Experimental/VoiceToSynth/notes.tres")
-
-## When true, use the offline FFT-based VoiceProcessor after the preview.
-## When false, capture samples for the staged NSDF-based VoiceAnalyzer.
-@export var use_voice_processor: bool = false
-
 ## Maximum VoiceAnalyzer hops processed per frame after recording stops.
 @export var post_stop_hops_per_frame: int = MAX_HOPS_PER_FRAME
 
@@ -79,17 +73,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _preview_active:
-		if not use_voice_processor:
-			_drain_audio_capture(0)
+		_drain_audio_capture(0)
 		return
 	if _post_stop_processing_active:
-		if use_voice_processor:
-			_post_stop_processing_active = false
-			_run_voice_processor(_pending_recording_data)
-			return
 		_continue_post_stop_processing()
-		return
-	if use_voice_processor:
 		return
 	if _voice_analyzer and _voice_analyzer.is_active() and _audio_capture:
 		_feed_voice_analyzer()
@@ -102,8 +89,6 @@ func _on_recording_started(recording_data: RecordingData) -> void:
 	if GameState.is_processing_recording:
 		push_error("SynthVoiceRecorder: cannot replace pending voice analysis.")
 		return
-	if use_voice_processor:
-		return
 	_start_voice_analyzer()
 
 func _on_recording_stopped(recording_data: RecordingData) -> void:
@@ -112,7 +97,7 @@ func _on_recording_stopped(recording_data: RecordingData) -> void:
 	if recording_data.audio_stream == null:
 		_fail_analysis()
 		return
-	if not use_voice_processor and _audio_capture and _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
+	if _audio_capture and _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
 		_report_capture_overflow()
 		return
 	GameState.is_processing_recording = true
@@ -120,7 +105,7 @@ func _on_recording_stopped(recording_data: RecordingData) -> void:
 	var started: int = Time.get_ticks_usec()
 	recording_data = _finalize_recorded_audio(recording_data)
 	EventBus.performance_sample.emit(&"recording_trim_ms", float(Time.get_ticks_usec() - started) / 1000.0)
-	if recording_data.audio_stream.get_length() <= 0.0 or (not use_voice_processor and (_voice_analyzer == null or not _voice_analyzer.is_active())):
+	if recording_data.audio_stream.get_length() <= 0.0 or _voice_analyzer == null or not _voice_analyzer.is_active():
 		_fail_analysis()
 		return
 	_pending_recording_data = recording_data
@@ -140,10 +125,7 @@ func _on_preview_finished() -> void:
 	_preview_active = false
 	if processing_label:
 		processing_label.text = "Je geluid wordt omgezet in noten..."
-	if use_voice_processor:
-		_post_stop_processing_active = true
-	else:
-		_finalize_voice_analysis(_pending_recording_data)
+	_finalize_voice_analysis(_pending_recording_data)
 
 # ── Recorded Audio Finalization ──────────────────────────────────────────────
 
@@ -162,15 +144,6 @@ func _finalize_recorded_audio(recording_data: RecordingData) -> RecordingData:
 		var safe_section_length: float = maxf(0.0, section_length - end_guard_seconds)
 		recording_data.audio_stream = AudioHelpers.cap_audio_duration(recording_data.audio_stream, safe_section_length)
 	return recording_data
-
-# ── Voice Processor (offline) ────────────────────────────────────────────────
-
-func _run_voice_processor(recording_data: RecordingData) -> void:
-	var sequence: Sequence = VoiceProcessor.process_audio(recording_data.audio_stream, NOTES)
-	if sequence == null:
-		_fail_analysis()
-		return
-	_emit_sequence_ready(sequence, recording_data)
 
 # ── Voice Analyzer ────────────────────────────────────────────────────────────
 

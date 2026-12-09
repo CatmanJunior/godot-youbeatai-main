@@ -123,6 +123,9 @@ func _test_clock(clock: BeatManager) -> void:
 	EventBus.swing_set_requested.emit(0.0)
 
 func _test_analysis() -> void:
+	var imported_notes := Notes.new()
+	imported_notes.import_csv()
+	_check(not imported_notes.octaves.is_empty() and imported_notes.octaves[0].notes.size() > 1 and imported_notes.octaves[0].notes[1].id == 1 and is_equal_approx(imported_notes.octaves[0].notes[1].frequency, 8.661957218), "Moved note CSV imports into note resources")
 	var samples := PackedFloat32Array()
 	samples.resize(22050)
 	for i: int in range(samples.size()):
@@ -205,11 +208,24 @@ func _make_wav() -> AudioStreamWAV:
 
 func _test_waveform() -> void:
 	var wav: AudioStreamWAV = _make_wav()
+	var stereo := AudioStreamWAV.new()
+	stereo.format = AudioStreamWAV.FORMAT_8_BITS
+	stereo.stereo = true
+	stereo.data = PackedByteArray([0, 255, 128, 0, 255, 128, 64, 255])
+	_check(VoiceSampleBuffer.get_samples(stereo, 2) == PackedFloat32Array([-1.0, 127.0 / 128.0]), "WAV extraction preserves first-channel 8-bit downsampling")
+	var pcm16 := AudioStreamWAV.new()
+	pcm16.format = AudioStreamWAV.FORMAT_16_BITS
+	var pcm16_data := PackedByteArray()
+	pcm16_data.resize(4)
+	pcm16_data.encode_s16(0, -32768)
+	pcm16_data.encode_s16(2, 16384)
+	pcm16.data = pcm16_data
+	_check(VoiceSampleBuffer.get_samples(pcm16) == PackedFloat32Array([-1.0, 0.5]), "WAV extraction preserves signed 16-bit samples")
 	var old_line := Line2D.new()
 	var new_line := Line2D.new()
 	var reference := SynthWaveform.new(old_line, 196)
 	var compact := SynthWaveform.new(new_line, 196)
-	reference.update_line(VoiceProcessor.get_samples(wav), wav.mix_rate, wav.get_length())
+	reference.update_line(VoiceSampleBuffer.get_samples(wav), wav.mix_rate, wav.get_length())
 	compact.update_from_wav(wav)
 	_check(compact.offsets.size() == reference.offsets.size(), "Compact waveform preserves point count")
 	for i: int in range(compact.offsets.size()):
@@ -339,29 +355,24 @@ func _test_recording(scene: Node) -> void:
 func _test_preview_playback(scene: Node) -> void:
 	var synth: SynthRecorderScript = scene.get_node("Managers/AudioManagers/SynthRecorder")
 	var track: SynthTrackData = SongState.get_track(0, 4) as SynthTrackData
-	for offline: bool in [false, true]:
-		synth.use_voice_processor = offline
-		var completed := RecordingData.new(track, _make_wav())
-		synth._on_recording_started(completed)
-		if not offline:
-			var samples := PackedFloat32Array()
-			samples.resize(4096)
-			synth._voice_analyzer.push_samples(samples, 0)
-		synth._on_recording_stopped(completed)
-		await get_tree().create_timer(0.1).timeout
-		_check(synth._preview_active and not synth._post_stop_processing_active, "No note conversion starts during playback")
-		if not offline:
-			_check(synth._voice_analyzer._hops_processed == 0, "No notes are analyzed during playback")
-		var deadline: int = Time.get_ticks_msec() + 10000
-		while GameState.is_processing_recording and Time.get_ticks_msec() < deadline:
-			await get_tree().process_frame
-		_check(not GameState.is_processing_recording and track.recording_data == completed and track.sequence != null, "Playback completion automatically runs and commits analysis")
-		if GameState.is_processing_recording:
-			synth._cleanup_voice_analyzer()
-		if track.sequence:
-			track.sequence.free()
-			track.sequence = null
-	synth.use_voice_processor = false
+	var completed := RecordingData.new(track, _make_wav())
+	synth._on_recording_started(completed)
+	var samples := PackedFloat32Array()
+	samples.resize(4096)
+	synth._voice_analyzer.push_samples(samples, 0)
+	synth._on_recording_stopped(completed)
+	await get_tree().create_timer(0.1).timeout
+	_check(synth._preview_active and not synth._post_stop_processing_active, "No note conversion starts during playback")
+	_check(synth._voice_analyzer._hops_processed == 0, "No notes are analyzed during playback")
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while GameState.is_processing_recording and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	_check(not GameState.is_processing_recording and track.recording_data == completed and track.sequence != null, "Playback completion automatically runs and commits analysis")
+	if GameState.is_processing_recording:
+		synth._cleanup_voice_analyzer()
+	if track.sequence:
+		track.sequence.free()
+		track.sequence = null
 
 func _test_song_recording(scene: Node) -> void:
 	var recorder: RecorderScript = scene.get_node("Managers/AudioManagers/TrackRecorder")

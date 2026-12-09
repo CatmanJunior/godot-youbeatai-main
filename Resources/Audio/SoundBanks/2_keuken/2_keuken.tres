@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://dg05d7ae82051"]
 
 [ext_resource type="AudioStream" uid="uid://cwu11sgcrukxf" path="res://Resources/Audio/SoundBanks/2_keuken/Clap Hoba.wav" id="1_i756p"]
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_ty55m"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_awnwu"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_ty55m"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_awnwu"]
 [ext_resource type="AudioStream" uid="uid://bjbxwnh1of5f2" path="res://Resources/Audio/SoundBanks/2_keuken/mineur/Clap_Denim.wav" id="2_i756p"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_06527"]
 [ext_resource type="AudioStream" uid="uid://dy4ueh523rpqx" path="res://Resources/Audio/SoundBanks/2_keuken/ClosedHH Butter 1.wav" id="3_bwyu4"]

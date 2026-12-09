@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://cj5y6m1shvso3"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_edvx3"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_edvx3"]
 [ext_resource type="AudioStream" uid="uid://cilj15pepualk" path="res://Resources/Audio/SoundBanks/4_k-pop/Clap Glow.wav" id="1_vywy1"]
 [ext_resource type="AudioStream" uid="uid://cjuhoodg6l5pc" path="res://Resources/Audio/SoundBanks/4_k-pop/ClosedHH Breeze.wav" id="2_1ef4n"]
 [ext_resource type="AudioStream" uid="uid://s7h4dwban05d" path="res://Resources/Audio/SoundBanks/4_k-pop/mineur/Clap LowLife.wav" id="2_hj3mw"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_rk14l"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_rk14l"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_1p2hx"]
 [ext_resource type="AudioStream" uid="uid://cxsu8ho63hcn8" path="res://Resources/Audio/SoundBanks/4_k-pop/mineur/ClosedHH Fakesch.wav" id="4_5c012"]
 [ext_resource type="SoundFont" uid="uid://c2kol6oi2ukwu" path="res://Resources/SoundFonts/Hardy-Boy.sf2" id="4_85dw0"]

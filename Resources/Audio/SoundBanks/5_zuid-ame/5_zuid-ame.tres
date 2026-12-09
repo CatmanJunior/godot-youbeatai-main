@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://bgisjm38j67en"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_k3fh4"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_k3fh4"]
 [ext_resource type="AudioStream" uid="uid://bs1dce42fqla5" path="res://Resources/Audio/SoundBanks/5_zuid-ame/Clap Lusine 1.wav" id="1_lyvmd"]
 [ext_resource type="AudioStream" uid="uid://2mli5as68hek" path="res://Resources/Audio/SoundBanks/5_zuid-ame/ClosedHH Sinister 2.wav" id="2_4yojl"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_kdur6"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_kdur6"]
 [ext_resource type="AudioStream" uid="uid://bdmpyuqaniusf" path="res://Resources/Audio/SoundBanks/5_zuid-ame/mineur/Clap Phon_o.wav" id="2_xcqui"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_3hakg"]
 [ext_resource type="AudioStream" uid="uid://c4ef4rtejwsy0" path="res://Resources/Audio/SoundBanks/5_zuid-ame/mineur/ClosedHH Rooftop.wav" id="4_1d0q0"]

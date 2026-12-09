@@ -41,9 +41,9 @@ _subresources={
 "animations": {
 "Robot|RobotAction": {
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://Experimental/Klappy/Animations/Anim_Wave.tres",
+"save_to_file/fallback_path": "res://Resources/Klappy/Animations/Anim_Wave.tres",
 "save_to_file/keep_custom_tracks": "",
-"save_to_file/path": "uid://clheo0li610rr",
+"save_to_file/path": "uid://chj7awdnjgbqn",
 "settings/loop_mode": 0,
 "slice_1/end_frame": 0,
 "slice_1/loop_mode": 0,

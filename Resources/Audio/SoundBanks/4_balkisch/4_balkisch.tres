@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://q40dwojrjeep"]
 
 [ext_resource type="AudioStream" uid="uid://0od12dqxqvbo" path="res://Resources/Audio/SoundBanks/4_balkisch/Clap Fit.wav" id="1_6uskm"]
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_u7ueg"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_u7ueg"]
 [ext_resource type="AudioStream" uid="uid://cn46mkkpc3n6g" path="res://Resources/Audio/SoundBanks/4_balkisch/mineur/Clap Floating.wav" id="2_2an5y"]
 [ext_resource type="AudioStream" uid="uid://cc0javux3b3gj" path="res://Resources/Audio/SoundBanks/4_balkisch/ClosedHH Body2Body 2.wav" id="2_7bmbv"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_t7lk8"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_t7lk8"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_3hm7g"]
 [ext_resource type="AudioStream" uid="uid://ojnoc65b86bw" path="res://Resources/Audio/SoundBanks/4_balkisch/mineur/ClosedHH Discaux.wav" id="4_achl6"]
 [ext_resource type="AudioStream" uid="uid://ckvcmf4axgphh" path="res://Resources/Audio/SoundBanks/4_balkisch/Kick Breeze.wav" id="4_kj5q1"]

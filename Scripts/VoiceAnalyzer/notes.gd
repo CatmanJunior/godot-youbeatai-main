@@ -6,7 +6,15 @@ class_name Notes
 @export_tool_button("import from csv") var import_csv_button = import_csv 
 
 func import_csv():
-	var records = preload("res://Experimental/VoiceToSynth/data.csv").records.slice(1)
+	var csv_data: Resource = load("res://Scripts/VoiceAnalyzer/data.csv")
+	if csv_data == null:
+		push_error("Notes: unable to load note data CSV.")
+		return
+	var csv_records: Variant = csv_data.get("records")
+	if not csv_records is Array:
+		push_error("Notes: note data CSV does not contain records.")
+		return
+	var records: Array = csv_records.slice(1)
 	
 	var append_to_octaves := func (p_notes: Array[Note], dest):
 		var octave = Octave.new()

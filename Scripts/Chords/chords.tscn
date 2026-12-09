@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dj5d5qtuj66sk"]
 
 [ext_resource type="SoundFont" uid="uid://drkyib86jxdtn" path="res://Resources/SoundFonts/florestan-subset.sfo" id="1_k2vll"]
-[ext_resource type="Script" uid="uid://bysoee7k07v3y" path="res://Experimental/chords/chords.gd" id="2_cpaey"]
+[ext_resource type="Script" uid="uid://bysoee7k07v3y" path="res://Scripts/Chords/chords.gd" id="2_cpaey"]
 
 [sub_resource type="AudioStreamGenerator" id="AudioStreamGenerator_54nrm"]
 buffer_length = 0.1

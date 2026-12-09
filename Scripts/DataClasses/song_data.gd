@@ -18,10 +18,8 @@ const DEFAULT_BPM: int = 120
 const DEFAULT_BEATS_PER_SECTION: int = 16
 const DEFAULT_SWING: float = 0.05
 
-## Bump when the saved layout changes and add a step to [method migrate].
+## Bump when the saved layout changes.
 const FORMAT_VERSION: int = 2
-## Saves made before [member format_version] existed load with this value.
-const LEGACY_FORMAT_VERSION: int = 1
 
 const ERROR_NEWER_VERSION: String = "Dit liedje is gemaakt met een nieuwere versie van Ritme Robot. Update het spel om het te openen."
 const ERROR_INVALID: String = "Dit bestand is geen geldig Ritme Robot liedje."
@@ -53,7 +51,8 @@ const ERROR_INVALID: String = "Dit bestand is geen geldig Ritme Robot liedje."
 @export var created_at: String = ""
 ## Game version (project config/version) that wrote the file.
 @export var version: String = "1.0"
-@export var format_version: int = LEGACY_FORMAT_VERSION
+## An unset version is invalid; the current version must be serialized explicitly.
+@export var format_version: int = 0
 @export var chosen_emoij: String = ""
 
 
@@ -156,7 +155,7 @@ func apply_to_current() -> void:
 	SongState.data.created_at = created_at
 	SongState.data.version = version
 	SongState.data.format_version = format_version
-	SongState.chosen_emoij = chosen_emoij if not chosen_emoij.is_empty() else SongState.CHOSEN_EMOIJ_DEFAULT
+	SongState.chosen_emoij = chosen_emoij
 	SongState.data.chosen_emoij = SongState.chosen_emoij
 
 	# Notify listeners (SectionUI, TrackWaveformVisualizer) to rebuild runtime objects
@@ -180,6 +179,8 @@ func apply_to_current() -> void:
 func validate() -> String:
 	if format_version > FORMAT_VERSION:
 		return ERROR_NEWER_VERSION
+	if format_version != FORMAT_VERSION:
+		return ERROR_INVALID
 	if sections.is_empty() or bpm <= 0 or beats_per_section <= 0:
 		return ERROR_INVALID
 	for section: SectionData in sections:
@@ -195,10 +196,8 @@ func validate() -> String:
 	return ""
 
 
-## Upgrade data from older format versions to [constant FORMAT_VERSION].
-## Call after [method validate] succeeded.
-func migrate() -> void:
-	# Version 1 did not store loop counts or chord progressions; the defaults are used.
+## Normalize song state after [method validate] succeeds.
+func normalize() -> void:
 	for section: SectionData in sections:
 		section.loop_count = clampi(section.loop_count, 1, SectionData.LOOP_COUNT_MAX)
 		for track: TrackData in section.tracks:
@@ -206,9 +205,6 @@ func migrate() -> void:
 				(track as SampleTrackData).beats.resize(beats_per_section)
 	if current_section_index < 0 or current_section_index >= sections.size():
 		current_section_index = 0
-	format_version = FORMAT_VERSION
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # File I/O
 # ══════════════════════════════════════════════════════════════════════════════

@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://bpdqsmko6vhdc"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_hysh3"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_hysh3"]
 [ext_resource type="AudioStream" uid="uid://brixrkbh80hww" path="res://Resources/Audio/SoundBanks/5_dance/Clap Pueblo.wav" id="1_l4nox"]
 [ext_resource type="AudioStream" uid="uid://x7obpk11oa56" path="res://Resources/Audio/SoundBanks/5_dance/ClosedHH Phon_o.wav" id="2_q2ho0"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_v06ke"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_v06ke"]
 [ext_resource type="AudioStream" uid="uid://bfg1r2xu24fqn" path="res://Resources/Audio/SoundBanks/5_dance/mineur/Clap DoubleDutch 3.wav" id="2_w2ik1"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_b4s1p"]
 [ext_resource type="AudioStream" uid="uid://mrxaxt7o4bgd" path="res://Resources/Audio/SoundBanks/5_dance/mineur/ClosedHH Pueblo.wav" id="4_0u368"]

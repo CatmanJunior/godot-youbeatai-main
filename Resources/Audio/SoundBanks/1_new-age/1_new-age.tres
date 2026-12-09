@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://ermj4ks1wpe2"]
 
 [ext_resource type="AudioStream" uid="uid://bb71pdrfwvw25" path="res://Resources/Audio/SoundBanks/1_new-age/Clap Fit.wav" id="1_n0abr"]
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_ts7kr"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_2ma85"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_ts7kr"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_2ma85"]
 [ext_resource type="AudioStream" uid="uid://ct2rppkxbhr04" path="res://Resources/Audio/SoundBanks/1_new-age/mineur/Clap FunkHause.wav" id="2_n0abr"]
 [ext_resource type="AudioStream" uid="uid://dwadswxfwulyk" path="res://Resources/Audio/SoundBanks/1_new-age/ClosedHH Andromeda 1.wav" id="3_6rnhg"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_cr3du"]

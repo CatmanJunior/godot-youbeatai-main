@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://c7fndsac7jjs0"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_0ds2n"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_0ds2n"]
 [ext_resource type="AudioStream" uid="uid://dgbl8wu1v4lqi" path="res://Resources/Audio/SoundBanks/7_techno/Clap War.wav" id="1_nkqdq"]
 [ext_resource type="AudioStream" uid="uid://c0qmg2guj5x5c" path="res://Resources/Audio/SoundBanks/7_techno/mineur/Clap Fakesch.wav" id="2_iwmnv"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_ksd7x"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_ksd7x"]
 [ext_resource type="AudioStream" uid="uid://dfe2o2axnli7g" path="res://Resources/Audio/SoundBanks/7_techno/ClosedHH Bandits 2.wav" id="2_n5lsl"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_1yego"]
 [ext_resource type="SoundFont" uid="uid://c0k8oh2drb7b3" path="res://Resources/SoundFonts/Jellyfish Jam V1.sf2" id="4_7tuiu"]

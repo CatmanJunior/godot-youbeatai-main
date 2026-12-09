@@ -49,6 +49,8 @@ func _run() -> void:
 
 	var current_scene: Node = get_tree().current_scene
 	var loader: SongSaveLoadManager = current_scene.get_node("Managers/SongSaveLoadManager")
+	_check(not loader._is_allowed_external('type="Script" path="res://Scripts/VoiceAnalyzer/voice_analyzer.gd"'), "Moving notes does not allow unrelated analyzer scripts")
+	_check(not loader._is_allowed_external('type="Script" path="res://Scripts/soundfont/SequenceNote.gd"'), "Removed script directory is not allowed")
 	for iteration: int in range(3):
 		var saved_bytes: PackedByteArray = loader._serialize_current_song()
 		_check(not saved_bytes.is_empty(), "Serialize restored song")
@@ -79,7 +81,7 @@ func _run() -> void:
 	empty_song.chosen_emoij = ""
 	await loader._load_from_bytes(_song_bytes(empty_song), "empty.ritme")
 	_check_waveforms(false)
-	_check(emoji_label.text == SongState.CHOSEN_EMOIJ_DEFAULT, "Legacy emoji fallback replaces previous theme")
+	_check(emoji_label.text.is_empty(), "Empty saved theme replaces previous theme")
 	var audio: AudioPlayerManager = current_scene.get_node("Managers/AudioManagers/AudioPlayerManager")
 	for layer: int in [SongTrackPlayer.SongLayer.MIX, SongTrackPlayer.SongLayer.VOICE_OVER]:
 		_check(audio.song_track_player.players[layer].stream == null, "Clear previous song recording")
@@ -92,11 +94,19 @@ func _run() -> void:
 
 	var failures_reported: Array[String] = []
 	EventBus.song_file_failed.connect(func(message: String) -> void: failures_reported.append(message))
+	var old_song: SongData = _make_song()
+	old_song.format_version = SongData.FORMAT_VERSION - 1
+	await loader._load_from_bytes(_song_bytes(old_song), "old_format.ritme")
+	_check(failures_reported.size() == 1, "Unsupported older song format is rejected")
+	var unversioned_song: SongData = _make_song()
+	unversioned_song.format_version = 0
+	await loader._load_from_bytes(_song_bytes(unversioned_song), "unversioned.ritme")
+	_check(failures_reported.size() == 2, "Song without a format version is rejected")
 	await loader._load_from_bytes("not a song".to_utf8_buffer(), "invalid.ritme")
-	_check(failures_reported.size() == 1, "Rejected file reports an error")
+	_check(failures_reported.size() == 3, "Rejected file reports an error")
 	_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Rejected file clears overlay")
 	await loader._on_load_path_selected("user://_missing_loading_test.ritme")
-	_check(failures_reported.size() == 2, "Unreadable file reports an error")
+	_check(failures_reported.size() == 4, "Unreadable file reports an error")
 	_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Unreadable file clears overlay")
 
 	EventBus.all_players_stop_requested.emit()
@@ -134,6 +144,11 @@ func _make_song() -> SongData:
 		track.recorded_audio_stream = wav
 		track.weights = SAMPLE_WEIGHTS
 		track.master_volume = -8.0
+	var synth_track: SynthTrackData = song.sections[1].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
+	var note := SequenceNote.new()
+	note.note = 57
+	note.beat = 2
+	synth_track.sequence_notes.append(note)
 	song.song_track = SongTrackData.new()
 	song.song_track.knob_position = Vector2(280.0, 300.0)
 	song.song_track.recorded_audio_stream = wav
@@ -160,6 +175,8 @@ func _check_loaded_song(expected: SongData) -> void:
 	_check(SongState.sections.size() == 2, "Replace initial sections")
 	_check(SongState.sections[1].loop_count == 3, "Restore loop counts")
 	_check(SongState.sections[1].get_beat(0, 31), "Restore beat pattern")
+	var synth_track: SynthTrackData = SongState.sections[1].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
+	_check(synth_track.sequence_notes.size() == 1 and synth_track.sequence_notes[0].note == 57, "Restore saved synth sequence notes")
 	var emoji_label: Label = current_scene.get_node("UserInterface/ChosenEmoij's")
 	_check(emoji_label.text == expected.chosen_emoij, "Refresh theme emojis")
 	var audio: AudioPlayerManager = current_scene.get_node("Managers/AudioManagers/AudioPlayerManager")

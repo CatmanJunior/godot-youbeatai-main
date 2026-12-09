@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://br1pesld3l8lf"]
 
-[ext_resource type="Script" uid="uid://bmtvlbrqpm3x5" path="res://Experimental/SongExport/loading_container..gd" id="1_suqhk"]
+[ext_resource type="Script" uid="uid://bmtvlbrqpm3x5" path="res://Scripts/Exporters/loading_container..gd" id="1_suqhk"]
 [ext_resource type="Shader" uid="uid://b6ylrcyr2mrhf" path="res://Shaders/FillCircle.gdshader" id="2_cdsnb"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_55idt"]

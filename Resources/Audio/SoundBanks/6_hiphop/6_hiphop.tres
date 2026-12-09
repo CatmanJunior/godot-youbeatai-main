@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://c5wyakgxhrbo1"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_6oxc0"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_6oxc0"]
 [ext_resource type="AudioStream" uid="uid://bq2vnpgu8f5wx" path="res://Resources/Audio/SoundBanks/6_hiphop/mineur/Clap Overflow 1.wav" id="1_xyvau"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_ate55"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_ate55"]
 [ext_resource type="AudioStream" uid="uid://drykqrtsdnryh" path="res://Resources/Audio/SoundBanks/6_hiphop/Clap Hacker.wav" id="2_gnqcb"]
 [ext_resource type="AudioStream" uid="uid://dyn67xm0psaih" path="res://Resources/Audio/SoundBanks/6_hiphop/ClosedHH Amnesia.wav" id="2_ptr84"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_wo1gc"]

@@ -8,7 +8,7 @@ Godot 4.6 Standard project using GDScript. This is a music-creation game for Dut
 - `Scripts/Global/event_bus.gd` is the central signal hub. Reuse existing signals before adding new ones.
 - `Scripts/Global/game_state.gd` holds runtime state; `Scripts/Global/song_state.gd` adapts the serializable `SongData` model and some current-selection state.
 - `Scripts/Managers/` owns sequencing, scene transitions, saving/loading, and other core behavior.
-- `Scripts/Audio/`, `Scripts/soundfont/`, and `Scripts/DataClasses/` contain playback behavior and persistent Resource models.
+- `Scripts/Audio/`, `Scripts/VoiceAnalyzer/`, `Scripts/Chords/`, and `Scripts/DataClasses/` contain playback behavior and persistent Resource models.
 - `Scripts/UI/`, `Scenes/Prefab/`, and `Scenes/UI_Components/` contain UI controllers and reusable scenes.
 - `Scripts/Klappy/`, `Scripts/Global/klappy_voice.gd`, `Scripts/Global/tts_helper.gd`, and `Data/klappy_lines.csv` cover the companion and speech/dialogue flow.
 - Native integrations live in `addons/fft`, `addons/godot_rtmidi`, and `addons/soundfont`. The CSV importer is `addons/csv-data-importer`.
@@ -20,11 +20,11 @@ Read the files relevant to the change. Existing code and `project.godot` are the
 - Use Godot 4.6 GDScript APIs. Use the standard engine; C#/.NET and Godot 3 examples do not apply.
 - Use tabs, typed parameters/returns, and explicit variable types for new or changed code. Typed inference is fine when the type is clear. Follow surrounding file naming; this repository has mixed legacy naming.
 - Use existing EventBus patterns for communication between systems. References to a controller's own child nodes/components are normal; avoid adding tight coupling between unrelated managers.
-- Keep persistent song data as exported Resource properties in `Scripts/DataClasses/`. Preserve saved-resource compatibility when changing properties or types.
+- Keep persistent song data as exported Resource properties in `Scripts/DataClasses/`.
 - Preserve scene node names, NodePaths, signal connections, resource paths, and `.gd.uid` files unless the requested change requires updating their references.
 - Preserve user edits. Keep changes focused; do not reformat or rename unrelated legacy code.
 - Generated `.godot/` contents and exported builds are not source. Avoid editing generated dialogue registries without checking the CSV importer/source first.
-- Use `Experimental/` or old scenes only when relevant to the task. Changes to native addons, export presets, or project-wide settings should follow from the requested behavior.
+- Use old scenes only when relevant to the task. Changes to native addons, export presets, or project-wide settings should follow from the requested behavior.
 
 ## Documentation and engine tools
 

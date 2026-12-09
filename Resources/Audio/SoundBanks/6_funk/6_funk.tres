@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://bjwvetawisqrg"]
 
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_iqkmn"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_iqkmn"]
 [ext_resource type="AudioStream" uid="uid://bi8o2au5213ir" path="res://Resources/Audio/SoundBanks/6_funk/Clap Smoky.wav" id="1_qv8qv"]
 [ext_resource type="AudioStream" uid="uid://b8n1joccgqmwp" path="res://Resources/Audio/SoundBanks/6_funk/ClosedHH FeelTheFunk 2.wav" id="2_7gpna"]
 [ext_resource type="AudioStream" uid="uid://b02d5aaa1701a" path="res://Resources/Audio/SoundBanks/6_funk/mineur/Clap Bandits.wav" id="2_7xnpc"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_hyamu"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_hyamu"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_ur1dt"]
 [ext_resource type="AudioStream" uid="uid://4c1ge4xuikdl" path="res://Resources/Audio/SoundBanks/6_funk/Kick Windhoek.wav" id="4_05f0b"]
 [ext_resource type="AudioStream" uid="uid://cb4887dwqn4yw" path="res://Resources/Audio/SoundBanks/6_funk/mineur/Kick WatchOut 2.wav" id="4_5x8qn"]

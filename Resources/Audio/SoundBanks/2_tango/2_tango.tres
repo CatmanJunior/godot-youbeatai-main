@@ -1,9 +1,9 @@
 [gd_resource type="Resource" script_class="SoundBank" format=3 uid="uid://dfenhkycs5sl2"]
 
 [ext_resource type="AudioStream" uid="uid://dg7td0d8d8ya6" path="res://Resources/Audio/SoundBanks/2_tango/Clap DoubleDutch 4.wav" id="1_70ug5"]
-[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Experimental/chords/chord_progression.gd" id="1_lcyyk"]
+[ext_resource type="Script" uid="uid://cyxcyx8tjnle4" path="res://Scripts/Chords/chord_progression.gd" id="1_lcyyk"]
 [ext_resource type="AudioStream" uid="uid://pq1btyyp1krv" path="res://Resources/Audio/SoundBanks/2_tango/mineur/Clap Aurora.wav" id="2_70ug5"]
-[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Experimental/chords/chord.gd" id="2_g7rqx"]
+[ext_resource type="Script" uid="uid://cy33axifo2vk7" path="res://Scripts/Chords/chord.gd" id="2_g7rqx"]
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_kt6sr"]
 [ext_resource type="AudioStream" uid="uid://b6fwcswa2okoi" path="res://Resources/Audio/SoundBanks/2_tango/ClosedHH Aluminium.wav" id="3_numgs"]
 [ext_resource type="AudioStream" uid="uid://bumvtvdmtp6n4" path="res://Resources/Audio/SoundBanks/2_tango/mineur/Closed_Perc Sini.wav" id="4_numgs"]

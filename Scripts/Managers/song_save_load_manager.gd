@@ -17,11 +17,11 @@ const TEMP_SAVE_PATH: String = "user://songs/_save_tmp.tres"
 const TEMP_LOAD_PATH: String = "user://songs/_load_tmp.tres"
 const MAX_FILE_SIZE: int = 256 * 1024 * 1024
 const LOADING_OVERLAY_SCENE: PackedScene = preload("res://Scenes/UI_Components/song_loading_overlay.tscn")
+const SEQUENCE_NOTE_PATH: String = "res://Scripts/VoiceAnalyzer/SequenceNote.gd"
 ## Only scripts from these folders may be referenced by a song file.
 const ALLOWED_SCRIPT_DIRS: Array[String] = [
 	"res://Scripts/DataClasses/",
-	"res://Scripts/soundfont/",
-	"res://Experimental/chords/",
+	"res://Scripts/Chords/",
 ]
 
 const ERROR_SAVE_FAILED: String = "Opslaan is niet gelukt."
@@ -240,7 +240,7 @@ func _restore_from_bytes(bytes: PackedByteArray, source_name: String) -> void:
 	if not invalid.is_empty():
 		_fail(invalid)
 		return
-	song.migrate()
+	song.normalize()
 	print("SongSaveLoadManager: song loaded ← %s (saved with game version %s)" % [source_name, song.version])
 	if not main_menu_mode:
 		song.apply_to_current()
@@ -303,7 +303,7 @@ func _is_allowed_external(attributes: String) -> bool:
 	if not path.begins_with("res://") or path.contains(".."):
 		return false
 	if _get_attribute(attributes, "type") == "Script" or path.get_extension() in ["gd", "cs"]:
-		return ALLOWED_SCRIPT_DIRS.any(func(dir: String) -> bool: return path.begins_with(dir))
+		return path == SEQUENCE_NOTE_PATH or ALLOWED_SCRIPT_DIRS.any(func(dir: String) -> bool: return path.begins_with(dir))
 	return true
 
 

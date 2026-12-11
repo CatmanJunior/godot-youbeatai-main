@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://djlc53qe3cy62"
+path="res://.godot/imported/Kick AB FM 1.wav-1e07c95782026d2a5037b9b5a630be87.sample"
+
+[deps]
+
+source_file="res://Resources/Audio/SoundBanks/4_k-pop/Kick AB FM 1.wav"
+dest_files=["res://.godot/imported/Kick AB FM 1.wav-1e07c95782026d2a5037b9b5a630be87.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

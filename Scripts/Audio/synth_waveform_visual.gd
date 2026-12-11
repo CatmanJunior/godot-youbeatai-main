@@ -29,7 +29,7 @@ func update_line(samples: PackedFloat32Array, rate: float, length: float) -> voi
 	offsets = _compute_circular_offsets(samples, rate, length, points)
 	_apply_offsets(offsets)
 
-func update_from_wav(wav: AudioStreamWAV) -> void:
+func update_from_wav(wav: AudioStreamWAV, apply_to_line: bool = true) -> void:
 	if wav.format != AudioStreamWAV.FORMAT_16_BITS and wav.format != AudioStreamWAV.FORMAT_8_BITS:
 		push_error("SynthWaveform: expected uncompressed PCM.")
 		return
@@ -51,7 +51,8 @@ func update_from_wav(wav: AudioStreamWAV) -> void:
 		var angle: float = -PI / 2.0 + TAU * float(i) / float(points)
 		var radius: float = base_dist - volume if reversed else base_dist + volume
 		offsets[i] = Vector2(cos(angle), sin(angle)) * radius
-	_apply_offsets(offsets)
+	if apply_to_line:
+		_apply_offsets(offsets)
 
 func set_color(color: Color) -> void:
 	if line:

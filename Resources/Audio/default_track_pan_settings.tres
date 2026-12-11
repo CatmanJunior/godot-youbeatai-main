@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="TrackPanSettings" format=3 uid="uid://pcn55r30wdrx"]
+
+[ext_resource type="Script" uid="uid://b47ptdd7c4h38" path="res://Scripts/DataClasses/track_pan_settings.gd" id="1_pan"]
+
+[resource]
+script = ExtResource("1_pan")

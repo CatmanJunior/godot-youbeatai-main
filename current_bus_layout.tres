@@ -74,6 +74,7 @@ resource_name = "Record"
 
 [sub_resource type="AudioEffectSpectrumAnalyzer" id="AudioEffectSpectrumAnalyzer_se50o"]
 resource_name = "SpectrumAnalyzer"
+fft_size = 0
 
 [sub_resource type="AudioEffectPitchShift" id="AudioEffectPitchShift_vcm2s"]
 

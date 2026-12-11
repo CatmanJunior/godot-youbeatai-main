@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://o7hwd8deti24" path="res://Scripts/DataClasses/SoundBanks/ChordSettings.gd" id="3_1p2hx"]
 [ext_resource type="AudioStream" uid="uid://cxsu8ho63hcn8" path="res://Resources/Audio/SoundBanks/4_k-pop/mineur/ClosedHH Fakesch.wav" id="4_5c012"]
 [ext_resource type="SoundFont" uid="uid://c2kol6oi2ukwu" path="res://Resources/SoundFonts/Hardy-Boy.sf2" id="4_85dw0"]
-[ext_resource type="AudioStream" uid="uid://vmc1pmhstp2t" path="res://Resources/Audio/SoundBanks/4_k-pop/mineur/Kick AB FM 1.wav" id="4_hj3mw"]
 [ext_resource type="AudioStream" uid="uid://dejpbq2iqc3kl" path="res://Resources/Audio/SoundBanks/4_k-pop/Kick Crystal.wav" id="4_uugc7"]
 [ext_resource type="Script" uid="uid://dcyn302mcq1vm" path="res://Scripts/DataClasses/SoundBanks/progression_offset.gd" id="5_rk14l"]
 [ext_resource type="Script" uid="uid://cnsj14lri3mfa" path="res://Scripts/DataClasses/SoundBanks/SoundBank.gd" id="6_3sxj6"]
@@ -17,6 +16,7 @@
 [ext_resource type="AudioStream" uid="uid://cs5palem2cpmy" path="res://Resources/Audio/SoundBanks/4_k-pop/mineur/Snare Flowdown 1.wav" id="7_uugc7"]
 [ext_resource type="Script" uid="uid://cx6op5amucrek" path="res://Scripts/DataClasses/SoundBanks/note_player_settings.gd" id="9_3sxj6"]
 [ext_resource type="Script" uid="uid://drxt80xgl6wxa" path="res://Scripts/DataClasses/SoundBanks/EffectProfile.gd" id="10_eprof"]
+[ext_resource type="AudioStream" uid="uid://djlc53qe3cy62" path="res://Resources/Audio/SoundBanks/4_k-pop/Kick AB FM 1.wav" id="11_1p2hx"]
 [ext_resource type="Resource" uid="uid://b51nkex63uhjh" path="res://Resources/NotePlayerSettings/Bass.tres" id="11_bass"]
 [ext_resource type="Resource" uid="uid://ckr0c8qx1pxod" path="res://Resources/NotePlayerSettings/Synth1.tres" id="12_syn1"]
 [ext_resource type="Resource" uid="uid://b4yp7q5u4revi" path="res://Resources/Audio/SoundBanks/4_k-pop/EffectProfile.tres" id="19_1p2hx"]
@@ -91,7 +91,7 @@ instrument = 11
 [resource]
 script = ExtResource("6_3sxj6")
 kick = ExtResource("4_uugc7")
-kick_alt = ExtResource("4_hj3mw")
+kick_alt = ExtResource("11_1p2hx")
 snare = ExtResource("7_nifs5")
 snare_alt = ExtResource("7_uugc7")
 clap = ExtResource("1_vywy1")

@@ -33,8 +33,8 @@ func _ready() -> void:
 	super._ready()
 	EventBus.play_track_requested.connect(_on_play_track_requested)
 
-func setup(index: int, parent_bus: String, _settings = null) -> void:
-	super.setup(index, parent_bus, _settings)
+func setup(index: int, parent_bus: String, _settings = null, pan: float = 0.0) -> void:
+	super.setup(index, parent_bus, _settings, pan)
 	
 
 func _on_soundbank_loaded(bank: SoundBank) -> void:

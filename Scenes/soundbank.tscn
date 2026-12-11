@@ -90,7 +90,7 @@ corner_radius_bottom_left = 30
 
 [node name="scene2" type="Node2D" unique_id=46128934]
 script = ExtResource("5_pd2wx")
-message = "Hier gaan wij kiezen wat voor een liedje jij wilt hebben, kies 2 emoties en 2 themas."
+message = "Hier gaan wij kiezen wat voor een liedje jij wilt hebben, kies 2 emoties en 2 thema's."
 tutmessage = "Wij gaan kiezen wat voor liedje we willen maken, ik heb er al 2 ingevuld, kies nog 1 emotie en 1 thema."
 
 [node name="SoundBankSelector" type="Node" parent="." unique_id=760179130 node_paths=PackedStringArray("soundbank_selection_menu")]

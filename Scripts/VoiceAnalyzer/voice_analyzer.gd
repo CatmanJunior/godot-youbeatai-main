@@ -238,6 +238,11 @@ func has_pending_hops() -> bool:
 	return hop_start + FRAME_SIZE <= _sample_buffer.total_samples
 
 
+## Time covered by completed hops, relative to the trimmed recording.
+func get_processed_recording_time() -> float:
+	return maxf(0.0, float(_hops_processed * HOP_SIZE) / ANALYSIS_RATE - recording_delay_seconds)
+
+
 ## Finalize analysis and return the Sequence. Call after recording stops.
 ## Performs final smoothing, segmentation, and beat quantization.
 func finalize() -> Sequence:

@@ -15,6 +15,7 @@ var sfx_player: AudioStreamPlayer
 
 @export var note_player_settings: Array[NotePlayerSettings] = []
 @export var chord_player_settings: ChordPlayerSettings
+@export var track_pan_settings: TrackPanSettings
 
 func _ready():
 	# Connect to EventBus instead of direct manager references
@@ -38,7 +39,10 @@ func _init_audio_players():
 	# Create sample track players
 	for i in range(SectionData.SAMPLE_TRACKS_PER_SECTION):
 		var player = SampleTrackPlayer.new()
-		player.setup(i, BusNames.SUBMASTER_BUS)
+		var pan: float = 0.0
+		if track_pan_settings:
+			pan = track_pan_settings.get_sample_track_pan(i)
+		player.setup(i, BusNames.SUBMASTER_BUS, null, pan)
 		player.set_streams(main_audio_files[i], alt_audio_files[i]) # set initial streams from exported arrays
 		track_players.append(player)
 		add_child(player)
@@ -46,13 +50,19 @@ func _init_audio_players():
 	# Create synth track players
 	for i in range(SectionData.SYNTH_TRACKS_PER_SECTION):
 		var player : SynthTrackPlayer = SynthTrackPlayer.new()
-		player.setup(track_players.size(), BusNames.SUBMASTER_BUS, note_player_settings[i]) # pass settings for note player
+		var pan: float = 0.0
+		if track_pan_settings:
+			pan = track_pan_settings.get_synth_track_pan(i)
+		player.setup(track_players.size(), BusNames.SUBMASTER_BUS, note_player_settings[i], pan) # pass settings for note player
 		track_players.append(player)
 		add_child(player)
 
 	# Create the song track player
 	song_track_player = SongTrackPlayer.new()
-	song_track_player.setup(SongTrackData.SONG_TRACK_INDEX, BusNames.SUBMASTER_BUS, chord_player_settings)
+	var song_pan: float = 0.0
+	if track_pan_settings:
+		song_pan = track_pan_settings.song_track_pan
+	song_track_player.setup(SongTrackData.SONG_TRACK_INDEX, BusNames.SUBMASTER_BUS, chord_player_settings, song_pan)
 	add_child(song_track_player)
 
 func set_volume_db(volume: float):

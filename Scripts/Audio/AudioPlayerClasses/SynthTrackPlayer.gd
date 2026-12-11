@@ -31,8 +31,8 @@ func _ready() -> void:
 func apply_note_player_settings(new_settings: NotePlayerSettings) -> void:
 	note_player.apply_settings(new_settings)
 
-func setup(index: int, parent_bus: String, settings: NotePlayerSettings = null) -> void:
-	super.setup(index, parent_bus, settings)
+func setup(index: int, parent_bus: String, settings: NotePlayerSettings = null, pan: float = 0.0) -> void:
+	super.setup(index, parent_bus, settings, pan)
 
 	if settings:
 		apply_note_player_settings(settings)

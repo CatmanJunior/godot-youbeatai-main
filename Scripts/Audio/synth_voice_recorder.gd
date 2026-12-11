@@ -6,7 +6,7 @@ extends Node
 ## Add this as a sibling of TrackRecorder under Managers/AudioManagers.
 
 ## Hop ceiling in addition to the elapsed-time budget. Slow devices may yield
-## within one hop; deferred analysis drains after the preview without blocking.
+## within one hop; deferred analysis runs alongside the preview without blocking.
 const MAX_HOPS_PER_FRAME: int = 2
 const ANALYSIS_BUDGET_USEC: int = 6000
 const CAPTURE_CHUNK_FRAMES: int = 4096
@@ -21,7 +21,6 @@ const SYNTH_END_GUARD_FRAMES: int = 1
 ## Visualizer used to redraw the waveform and reset the progress bar once the
 ## recorded synth audio has been trimmed and capped to one section.
 @export var waveform_visualizer: TrackWaveformVisualizer
-@export var processing_label: Label
 
 @export_group("Voice Analyzer Tuning")
 ## Print one summary when analysis finishes. Useful while tuning note detection.
@@ -55,7 +54,6 @@ var _voice_analyzer: VoiceAnalyzer = null
 var _audio_capture: AudioEffectCapture = null
 var _mic_bus_index: int = -1
 var _post_stop_processing_active: bool = false
-var _preview_active: bool = false
 var _pending_recording_data: RecordingData = null
 var _capture_discarded_at_start: int = 0
 var _preview_player: AudioStreamPlayer
@@ -68,13 +66,9 @@ func _ready() -> void:
 	EventBus.restart_requested.connect(_cleanup_voice_analyzer)
 	_preview_player = AudioStreamPlayer.new()
 	add_child(_preview_player)
-	_preview_player.finished.connect(_on_preview_finished)
 	_init_audio_capture()
 
 func _process(_delta: float) -> void:
-	if _preview_active:
-		_drain_audio_capture(0)
-		return
 	if _post_stop_processing_active:
 		_continue_post_stop_processing()
 		return
@@ -112,20 +106,13 @@ func _on_recording_stopped(recording_data: RecordingData) -> void:
 	_set_microphone_capture_enabled(false)
 	if waveform_visualizer:
 		waveform_visualizer.show_recording_preview(recording_data)
-	if processing_label:
-		processing_label.text = "Luister naar je opname..."
-		processing_label.visible = true
-	_preview_active = true
-	_preview_player.stream = recording_data.audio_stream
+	var preview_stream: AudioStreamWAV = recording_data.audio_stream.duplicate()
+	preview_stream.loop_begin = 0
+	preview_stream.loop_end = int(round(preview_stream.get_length() * preview_stream.mix_rate))
+	preview_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_preview_player.stream = preview_stream
 	_preview_player.play()
-
-func _on_preview_finished() -> void:
-	if not _preview_active:
-		return
-	_preview_active = false
-	if processing_label:
-		processing_label.text = "Je geluid wordt omgezet in noten..."
-	_finalize_voice_analysis(_pending_recording_data)
+	_finalize_voice_analysis(recording_data)
 
 # ── Recorded Audio Finalization ──────────────────────────────────────────────
 
@@ -251,6 +238,11 @@ func _continue_post_stop_processing() -> void:
 		return
 	var done := _voice_analyzer.process_finalize_step(post_stop_hops_per_frame, ANALYSIS_BUDGET_USEC)
 	EventBus.performance_sample.emit(&"analysis_step_ms", float(Time.get_ticks_usec() - started) / 1000.0)
+	if waveform_visualizer:
+		var progress: float = _voice_analyzer.get_processed_recording_time() / _pending_recording_data.audio_stream.get_length()
+		if not _voice_analyzer.has_pending_hops():
+			progress = 1.0
+		waveform_visualizer.update_recording_preview(progress)
 	if done:
 		_complete_post_stop_processing()
 
@@ -289,13 +281,10 @@ func _cleanup_voice_analyzer() -> void:
 	if _preview_player:
 		_preview_player.stop()
 		_preview_player.stream = null
-	if processing_label:
-		processing_label.visible = false
 	if waveform_visualizer:
 		waveform_visualizer.clear_recording_preview()
 	_voice_analyzer = null
 	_pending_recording_data = null
-	_preview_active = false
 	_post_stop_processing_active = false
 	_set_microphone_capture_enabled(false)
 	if _audio_capture:

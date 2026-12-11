@@ -256,7 +256,6 @@ func _test_recording(scene: Node) -> void:
 	var clock: BeatManager = scene.get_node("Managers/BeatManager")
 	var status: SavingLabelScript = scene.get_node("UserInterface/SavingLabel")
 	var recording_error: Label = scene.get_node("RecordingErrorOverlay/RecordingErrorLabel")
-	var processing_label: Label = scene.get_node("RecordingErrorOverlay/RecordingProcessingLabel")
 	var visualizer: TrackWaveformVisualizer = scene.get_node("UserInterface/BeatRing/Waveform_visualisers")
 	var error_messages_were_enabled: bool = FeatureFlags.recording_error_messages_enabled
 	FeatureFlags.recording_error_messages_enabled = true
@@ -316,27 +315,48 @@ func _test_recording(scene: Node) -> void:
 	var previous_offsets: PackedVector2Array = track.synth_waveform_visualizer.offsets.duplicate()
 	synth._on_recording_started(completed)
 	synth._on_recording_stopped(completed)
-	_check(GameState.is_processing_recording and synth._preview_active and not synth._post_stop_processing_active, "Recording plays before note conversion")
-	_check(synth._preview_player.playing and synth._preview_player.stream == completed.audio_stream, "Preview plays finalized recording")
-	_check(processing_label.visible and "Luister" in processing_label.text, "Preview has a listening message")
+	_check(GameState.is_processing_recording and synth._post_stop_processing_active, "Recording plays during note conversion")
+	var preview_stream: AudioStreamWAV = synth._preview_player.stream as AudioStreamWAV
+	_check(synth._preview_player.playing and preview_stream != null and preview_stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Preview loops the finalized recording")
+	_check(not scene.has_node("RecordingErrorOverlay/RecordingProcessingLabel"), "Recording processing shows no text overlay")
 	_check(visualizer.waveform_lines[0].visible and visualizer.waveform_lines[0].points == visualizer._preview_offsets and not visualizer._preview_offsets.is_empty(), "Preview waveform appears immediately")
+	var synth_color: Color = visualizer.track_settings.get_synth_track(0).track_color
+	_check(visualizer.waveform_lines[0].self_modulate.is_equal_approx(Color.WHITE), "Preview starts white")
+	_check(visualizer._preview_overlay.points.is_empty(), "No part of the preview starts processed")
+	visualizer.update_recording_preview(0.5)
+	var overlay: Line2D = visualizer._preview_overlay
+	var half_points: int = visualizer._preview_offsets.size() / 2
+	_check(visualizer.waveform_lines[0].self_modulate.is_equal_approx(Color.WHITE) and overlay.self_modulate.is_equal_approx(synth_color), "Synth 0 uses white for unprocessed and yellow for processed audio")
+	_check(overlay.points == visualizer._preview_offsets.slice(0, half_points + 1) and not overlay.closed, "Only the processed half is yellow")
+	visualizer.update_recording_preview(0.25)
+	_check(overlay.points.size() == half_points + 1, "Processed portion does not move backwards")
 	_check(track.recording_data == previous and track.synth_waveform_visualizer.offsets == previous_offsets, "Preview preserves the previous take")
 	recorder._start_recording()
 	_check(recorder.current_recording_data == null, "New recording cannot synchronously flush analysis")
 	EventBus.section_switch_requested.emit(1)
 	_check(visualizer.waveform_lines[0].points != visualizer._preview_offsets, "Preview does not appear in another section")
+	_check(visualizer.waveform_lines[0].self_modulate.is_equal_approx(synth_color) and not overlay.visible, "Other sections keep their normal synth color")
 	EventBus.section_switch_requested.emit(0)
 	_check(visualizer.waveform_lines[0].points == visualizer._preview_offsets, "Preview returns when switching back")
+	_check(overlay.visible and overlay.points.size() == half_points + 1, "Processed portion returns when switching back")
+	visualizer.update_recording_preview(1.0)
+	_check(overlay.points == visualizer._preview_offsets and overlay.closed, "Fully processed preview is yellow around the entire circle")
 	EventBus.recording_cancelled.emit()
-	_check(not synth._preview_player.playing and not processing_label.visible and not GameState.is_processing_recording, "Cancelling preview stops playback and clears feedback")
+	_check(not synth._preview_player.playing and not GameState.is_processing_recording, "Cancelling preview stops playback and clears processing")
+	_check(visualizer._preview_overlay == null and visualizer.waveform_lines[0].self_modulate.is_equal_approx(synth_color), "Cancelling restores the normal waveform color")
 	_check(track.recording_data == previous and track.synth_waveform_visualizer.offsets == previous_offsets, "Cancelling preview preserves the previous take")
+	var other_track: SynthTrackData = SongState.get_track(0, 5) as SynthTrackData
+	var other_recording := RecordingData.new(other_track, _make_wav())
+	var other_color: Color = visualizer.track_settings.get_synth_track(1).track_color
+	visualizer.show_recording_preview(other_recording)
+	visualizer.update_recording_preview(0.5)
+	_check(visualizer.waveform_lines[1].self_modulate.is_equal_approx(Color.WHITE) and visualizer._preview_overlay.self_modulate.is_equal_approx(other_color), "Synth 1 uses white for unprocessed and purple for processed audio")
+	visualizer.clear_recording_preview()
+	_check(visualizer.waveform_lines[1].self_modulate.is_equal_approx(other_color), "Clearing preview restores the synth color")
 	completed = RecordingData.new(track, _make_wav())
 	synth._on_recording_started(completed)
 	synth._on_recording_stopped(completed)
-	synth._preview_player.stop()
-	synth._preview_player.finished.emit()
-	_check(not synth._preview_active and synth._post_stop_processing_active, "Conversion starts after playback finishes")
-	_check(processing_label.visible and "noten" in processing_label.text, "Conversion has a processing message")
+	_check(synth._post_stop_processing_active and synth._preview_player.playing, "Conversion runs during playback")
 	_check(messages.is_empty() and not status.visible, "Recording feedback does not replace save notifications")
 	EventBus.saving_completed.emit("user://test.ritme")
 	_check(status.visible, "Save confirmations remain visible during conversion")
@@ -346,7 +366,7 @@ func _test_recording(scene: Node) -> void:
 	var sequence := Sequence.new([])
 	synth._emit_sequence_ready(sequence, completed)
 	_check(track.recording_data == completed and track.sequence != null, "Completion updates its original section after switching")
-	_check(not GameState.is_processing_recording and not processing_label.visible and messages.is_empty() and not status.visible, "Conversion clears its feedback on completion")
+	_check(not GameState.is_processing_recording and messages.is_empty() and not status.visible, "Conversion clears its processing state on completion")
 	track.sequence.free()
 	track.sequence = null
 	EventBus.section_switch_requested.emit(0)
@@ -361,13 +381,11 @@ func _test_preview_playback(scene: Node) -> void:
 	samples.resize(4096)
 	synth._voice_analyzer.push_samples(samples, 0)
 	synth._on_recording_stopped(completed)
-	await get_tree().create_timer(0.1).timeout
-	_check(synth._preview_active and not synth._post_stop_processing_active, "No note conversion starts during playback")
-	_check(synth._voice_analyzer._hops_processed == 0, "No notes are analyzed during playback")
+	_check(synth._post_stop_processing_active and synth._preview_player.playing, "Note conversion starts during playback")
 	var deadline: int = Time.get_ticks_msec() + 10000
 	while GameState.is_processing_recording and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	_check(not GameState.is_processing_recording and track.recording_data == completed and track.sequence != null, "Playback completion automatically runs and commits analysis")
+	_check(not GameState.is_processing_recording and track.recording_data == completed and track.sequence != null, "Analysis automatically commits the recording")
 	if GameState.is_processing_recording:
 		synth._cleanup_voice_analyzer()
 	if track.sequence:

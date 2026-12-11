@@ -78,8 +78,8 @@ func _set_recorded_stream(recording_data: RecordingData) -> void:
 
 # ── TrackPlayerBase overrides ────────────────────────────────────────────────
 
-func setup(index: int, parent_bus: String, _settings : ChordPlayerSettings = null) -> void:
-	super.setup(index, parent_bus, _settings)
+func setup(index: int, parent_bus: String, _settings : ChordPlayerSettings = null, pan: float = 0.0) -> void:
+	super.setup(index, parent_bus, _settings, pan)
 	chords = Chords.new()
 	
 	chords.set_settings(_settings, sub_bus_names[SongLayer.CHORD] )

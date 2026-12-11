@@ -114,11 +114,26 @@ func _make_player(bus: String) -> AudioStreamPlayer:
 	return p
 
 
-func setup(index: int, parent_bus: String, _settings = null) -> void:
+func setup(index: int, parent_bus: String, _settings = null, pan: float = 0.0) -> void:
 	track_index = index
 	name = "%sTrack%d" % [_get_bus_prefix(), track_index]
 	_create_buses(parent_bus)
 	_setup_players()
+	_apply_stereo_pan(pan)
+
+func _apply_stereo_pan(pan: float) -> void:
+	var bus_idx: int = AudioServer.get_bus_index(bus_name)
+	if bus_idx == -1:
+		push_error("TrackPlayerBase: bus '%s' not found for stereo panning." % bus_name)
+		return
+
+	for effect_idx: int in range(AudioServer.get_bus_effect_count(bus_idx) - 1, -1, -1):
+		if AudioServer.get_bus_effect(bus_idx, effect_idx) is AudioEffectPanner:
+			AudioServer.remove_bus_effect(bus_idx, effect_idx)
+
+	var panner := AudioEffectPanner.new()
+	panner.pan = clampf(pan, -1.0, 1.0)
+	AudioServer.add_bus_effect(bus_idx, panner)
 
 func _set_track_volume(track: int, volume: float):
 	if track != track_index:

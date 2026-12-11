@@ -17,3 +17,11 @@ builds/
 # libs
 addons/soundfont/lib/~soundfont*
 addons/soundfont/lib/~libgdexample.windows.template_debug.x86_64.dll
+
+#.github
+.github/*
+
+*.sln
+
+.github/instructions/gdscript.instructions.md
+.github/copilot-instructions.md

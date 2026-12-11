@@ -1,95 +1,59 @@
 ---
-description: "Use when writing or editing GDScript (.gd) files in YouBeatAI. Enforces static typing, EventBus-only coupling, naming conventions, and code organization rules."
+description: "Use when creating or editing YouBeatAI GDScript. Enforces Godot 4.6 typing, subsystem boundaries, signals, resources, and lifecycle safety."
 applyTo: "**/*.gd"
 ---
 
-# GDScript Conventions — YouBeatAI
+# YouBeatAI GDScript Rules
 
-Full reference: [STYLE_GUIDE.md](../../STYLE_GUIDE.md)
+Read the workspace architecture in [copilot-instructions.md](../copilot-instructions.md). Use tabs for indentation and ASCII for new comments unless the surrounding file requires localized text or symbols.
 
-## Static Typing (Mandatory)
+## Types and APIs
+
+- Type every function parameter and return value, including `-> void`.
+- Type member variables, exported properties, arrays, dictionaries, callables, and ambiguous locals. Use `:=` only when the inferred type is exact and obvious.
+- Preserve typed collections such as `Array[SectionData]`; do not weaken them to untyped `Array` to silence an error.
+- Use Godot 4.6 APIs. Check returned errors/nullability for `FileAccess`, `DirAccess`, `ResourceLoader`, `ResourceSaver`, and JavaScript boundaries.
+- Avoid `Variant` unless the external API is genuinely dynamic. Cast and validate data at that boundary.
 
 ```gdscript
-# ✅ Explicit types on ALL functions and variables
 func get_section(index: int) -> SectionData:
-    var count: int = sections.size()
-    return sections[index]
-
-# Use := only when the type is obvious from the right-hand side
-var player := SampleTrackPlayer.new()
-var bus_idx := AudioServer.get_bus_index("Master")
-
-# ❌ Never use implicit types
-func get_section(index):
-    var count = sections.size()
+	var section: SectionData = SongState.sections[index]
+	return section
 ```
 
-## Function Naming
+## Ownership and Signals
 
-| Pattern | Example |
-|---------|---------|
-| Public | `func play_beat() -> void:` |
-| Private | `func _calculate_swing() -> float:` |
-| Signal callback | `func _on_beat_triggered(beat: int) -> void:` |
-
-## EventBus — No Direct Coupling
+- Use [event_bus.gd](../../Scripts/Global/event_bus.gd) for communication between independent systems. Search for an existing contract before adding one.
+- UI emits requests; the owning manager/model performs the mutation; state or completion events notify observers.
+- Name request signals `*_requested`, state notifications `*_changed` where appropriate, and handlers `_on_<signal_name>`.
+- Connect EventBus signals in `_ready()`. Prevent duplicate connections when nodes can re-enter the tree, and disconnect non-autoload or temporary emitters when their lifetime requires it.
+- Direct references to owned child nodes and the responsible state autoload are valid. Do not introduce direct manager-to-manager calls or long cross-scene node paths.
 
 ```gdscript
-# ✅ Always emit/connect via EventBus
-EventBus.section_switched.emit(new_section)
-
 func _ready() -> void:
-    EventBus.beat_triggered.connect(_on_beat_triggered)
+	EventBus.beat_triggered.connect(_on_beat_triggered)
 
-# ❌ Never reference another manager/node directly
-section_manager.switch_to(new_section)
+func _on_beat_triggered(beat: int) -> void:
+	current_beat = beat
 ```
 
-Signal naming: `_requested` for actions the system should perform, `_changed` for state updates.
+## State and Resources
 
-## Data Classes
+- Store runtime-only state in `GameState` or the owning runtime controller. Store durable song state in `SongState.data` and `Resource` models under `Scripts/DataClasses/`.
+- Persistent fields use `@export` and serializable Godot types. Follow the naming and class pattern in the adjacent data-model folder.
+- Deep-copy mutable nested resources/typed arrays when creating save snapshots. Validate versions, shapes, indices, and subtypes before applying uploaded data.
+- Keep delegated properties on `SongState` synchronized with `SongData`; do not create a second persistent source of truth.
 
-Persistent data always extends `Resource` with `@export` properties:
+## Structure and Style
 
-```gdscript
-extends Resource
-class_name MyData
+- Use `snake_case` for functions, variables, signals, and ordinary script files; use `PascalCase` for classes and files only where the owning folder already follows that convention.
+- Prefix private helpers with `_`; use descriptive names instead of one-letter identifiers.
+- Keep lifecycle methods near the top, then signal handlers, public behavior, and private helpers. Use short ASCII section comments only in long files.
+- Prefer early returns for invalid state. Use `push_error()` for developer-facing invariant failures and existing EventBus/UI error flows for recoverable user-facing failures.
+- Do not add inline comments that merely restate the code.
 
-@export var value: int = 0
-@export var label: String = ""
-```
+## Change Checks
 
-Place in `Scripts/DataClasses/`. Use `PascalCase.gd` with a `class_name` declaration.
-
-## Properties
-
-Use Godot getters/setters for computed or delegated values:
-
-```gdscript
-var bpm: int:
-    get: return _data.bpm
-    set(value): _data.bpm = value
-```
-
-## File Organization (large files)
-
-Group related functions under section headers:
-
-```gdscript
-# ── Playback ──────────────────────────────────────────────────────────
-
-func play() -> void:
-    pass
-
-# ── Recording ─────────────────────────────────────────────────────────
-
-func start_recording() -> void:
-    pass
-```
-
-## File Naming
-
-| Type | Convention |
-|------|-----------|
-| Regular scripts | `snake_case.gd` |
-| Scripts with `class_name` | `PascalCase.gd` |
+- Search all `.gd`, `.tscn`, and `.tres` consumers before changing a signal, exported property, `class_name`, node path, or resource type.
+- Check VS Code/Godot diagnostics immediately after editing. Run the narrowest relevant test scene/script and the Godot headless parse check described in the workspace instructions when the executable is available.
+- For browser code, keep `JavaScriptBridge` references behind `OS.has_feature("web")` and verify the file is present in the Web preset's explicit export list.

@@ -12,7 +12,11 @@ var sequence: Sequence = null
 
 var synth_waveform_visualizer: SynthWaveform = null
 
-func _init(track_index: int = -1, p_section_index: int = -1, knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET) -> void:
+func _init(
+	track_index: int = -1,
+	p_section_index: int = -1,
+	knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET
+) -> void:
 	super._init(track_index, p_section_index, knob_pos, TrackType.SYNTH)
 
 
@@ -32,16 +36,9 @@ func set_sequence(new_sequence: Sequence) -> void:
 		sequence_notes.clear()
 
 func duplicate_track() -> TrackData:
-	var copy := SynthTrackData.new(index, section_index, knob_position)
-	if recorded_audio_stream:
-		copy.recorded_audio_stream = recorded_audio_stream
-
-	copy.master_volume = master_volume
-	copy.weights = weights
-	if sequence_notes:
-		copy.sequence_notes = sequence_notes.duplicate_deep()
-	if sequence:
-		copy.sequence = sequence.duplicate_sequence()
-	if synth_waveform_visualizer:
-		copy.synth_waveform_visualizer = synth_waveform_visualizer
+	var copy := SynthTrackData.new()
+	_copy_persistent_fields_to(copy)
+	copy.sequence_notes.assign(sequence_notes.map(func(note: SequenceNote) -> SequenceNote:
+		return note.duplicate(true) as SequenceNote
+	))
 	return copy

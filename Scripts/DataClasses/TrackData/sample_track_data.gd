@@ -12,7 +12,11 @@ extends TrackData
 @export var main_audio_stream: AudioStream = null
 @export var alt_audio_stream: AudioStream = null
 
-func _init(track_index: int = -1, p_section_index: int = -1, knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET) -> void:
+func _init(
+	track_index: int = -1,
+	p_section_index: int = -1,
+	knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET
+) -> void:
 	super._init(track_index, p_section_index, knob_pos, TrackType.SAMPLE)
 	if beats.is_empty():
 		var beats_amount = SongState.beats_per_section
@@ -38,14 +42,9 @@ func clear_beats() -> void:
 
 
 func duplicate_track() -> TrackData:
-	var copy: SampleTrackData = SampleTrackData.new(index, section_index, knob_position)
-	for i in range(beats.size()):
-		copy.beats[i] = beats[i]
-	copy.master_volume = master_volume
-	copy.weights = weights
+	var copy := SampleTrackData.new()
+	_copy_persistent_fields_to(copy)
+	copy.beats.assign(beats)
 	copy.main_audio_stream = main_audio_stream
 	copy.alt_audio_stream = alt_audio_stream
-	if recorded_audio_stream != null:
-		copy.recorded_audio_stream = recorded_audio_stream
-
 	return copy

@@ -27,13 +27,18 @@ const KNOB_POSITION_UNSET := Vector2(-1.0, -1.0)
 @export var master_volume: float = 0.0
 @export var weights: Vector3 = Vector3(0.3, 0.3, 0.4)
 
-@export var recording_data: RecordingData = null:
+var recording_data: RecordingData = null:
 	set(value):
 		recording_data = value
 		if recording_data != null:
 			recording_data.track_data = self
 
-func _init(track_index: int = -1, p_section_index: int = -1, knob_pos: Vector2 = KNOB_POSITION_UNSET, type: TrackType = TrackType.SAMPLE) -> void:	
+func _init(
+	track_index: int = -1,
+	p_section_index: int = -1,
+	knob_pos: Vector2 = KNOB_POSITION_UNSET,
+	type: TrackType = TrackType.SAMPLE
+) -> void:
 	knob_position = knob_pos	
 	
 	self.track_type = type
@@ -41,14 +46,19 @@ func _init(track_index: int = -1, p_section_index: int = -1, knob_pos: Vector2 =
 	self.section_index = p_section_index
 
 func duplicate_track() -> TrackData:
-	var copy : TrackData = TrackData.new(index, section_index, knob_position, track_type)
+	var copy: TrackData = TrackData.new()
+	_copy_persistent_fields_to(copy)
+	return copy
+
+func _copy_persistent_fields_to(copy: TrackData) -> void:
+	copy.track_type = track_type
+	copy.index = index
+	copy.section_index = section_index
+	if recorded_audio_stream != null:
+		copy.recorded_audio_stream = recorded_audio_stream.duplicate(true) as AudioStream
+	copy.knob_position = knob_position
 	copy.master_volume = master_volume
 	copy.weights = weights
-	if recorded_audio_stream:
-		copy.recorded_audio_stream = recorded_audio_stream
-	if recording_data != null:
-		copy.recording_data = recording_data.duplicate_data(copy)
-	return copy
 
 func create_recording_data() -> RecordingData:
 	recording_data = RecordingData.new(self)

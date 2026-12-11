@@ -33,7 +33,7 @@ var id: int
 ## Initialize with a new unique ID. Tracks are NOT created here to avoid
 ## ghost sub-resources that corrupt Godot's typed-array serialization.
 ## Call [method create_default_tracks] explicitly when creating a brand-new section.
-func _init(section_tex: Texture2D, new_index: int = 0) -> void:
+func _init(section_tex: Texture2D = null, new_index: int = 0) -> void:
 	self.id = get_next_id()
 	self.index = new_index
 	tex = section_tex
@@ -55,13 +55,15 @@ func create_default_tracks() -> void:
 ## Call after loading from disk to restore runtime-only state (Sequence, id, etc.).
 func rebuild_runtime() -> void:
 	self.id = get_next_id()
-	for track in tracks:
+	for track: TrackData in tracks:
 		if track is SynthTrackData:
 			track.rebuild_sequence()
-		# Rebuild RecordingData from saved audio streams
 		if track.recorded_audio_stream is AudioStreamWAV:
-			track.recording_data = RecordingData.new(track, track.recorded_audio_stream as AudioStreamWAV)
+			var stream: AudioStreamWAV = track.recorded_audio_stream as AudioStreamWAV
+			track.recording_data = RecordingData.new(track, stream)
 			track.recording_data.state = RecordingData.State.RECORDING_DONE
+		else:
+			track.recording_data = null
 
 # ── Beat access helpers ──────────────────────────────────────────────────────
 
@@ -87,12 +89,22 @@ func toggle_beat(track: int, beat: int):
 
 ## Set a beat active/inactive by index.
 func set_beat(track: int, beat: int, active: bool):
-	if track >= 0 and track < SAMPLE_TRACKS_PER_SECTION and beat >= 0 and beat < tracks[track].beats.size():
+	if (
+		track >= 0
+		and track < SAMPLE_TRACKS_PER_SECTION
+		and beat >= 0
+		and beat < tracks[track].beats.size()
+	):
 		tracks[track].beats[beat] = active
 
 ## Check if any beats are active on any sample track.
 func get_beat(track: int, beat: int) -> bool:
-	if track >= 0 and track < SAMPLE_TRACKS_PER_SECTION and beat >= 0 and beat < tracks[track].beats.size():
+	if (
+		track >= 0
+		and track < SAMPLE_TRACKS_PER_SECTION
+		and beat >= 0
+		and beat < tracks[track].beats.size()
+	):
 		return tracks[track].beats[beat]
 	return false
 	
@@ -115,7 +127,7 @@ func clear_beats() -> void:
 func get_track_knob_position(track_index: int) -> Vector2:
 	if track_index == SongTrackData.SONG_TRACK_INDEX:
 		return SongState.song_track.knob_position
-	elif track_index >= 0 and track_index < TRACKS_PER_SECTION:
+	if track_index >= 0 and track_index < TRACKS_PER_SECTION:
 		return tracks[track_index].knob_position
 	return Vector2.ZERO
 
@@ -138,9 +150,15 @@ func set_track_knob_position(track_index: int, position: Vector2) -> void:
 
 func duplicate_section() -> SectionData:
 	var copy: SectionData = SectionData.new(tex, index)
-
-	for i in range(tracks.size()):
-		var track_copy = tracks[i].duplicate_track()
-		copy.tracks.append(track_copy)
-
+	if progression != null:
+		copy.progression = progression.duplicate(true) as ChordProgression
+	if progression_offset != null:
+		copy.progression_offset = progression_offset.duplicate(true) as ProgressionOffset
+	copy.loop_count = loop_count
+	var tracks_snapshot: Array[TrackData] = []
+	for track: TrackData in tracks:
+		var track_copy: TrackData = track.duplicate_track()
+		track_copy.section_index = index
+		tracks_snapshot.append(track_copy)
+	copy.tracks = tracks_snapshot
 	return copy

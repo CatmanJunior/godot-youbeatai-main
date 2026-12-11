@@ -8,7 +8,11 @@ extends TrackData
 ## Song track uses a fixed index. 
 const SONG_TRACK_INDEX: int = 6
 
-func _init(p_track_index: int = SONG_TRACK_INDEX, p_section_index: int = 0, knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET) -> void:
+func _init(
+	p_track_index: int = SONG_TRACK_INDEX,
+	p_section_index: int = 0,
+	knob_pos: Vector2 = TrackData.KNOB_POSITION_UNSET
+) -> void:
 	super._init(p_track_index, p_section_index, knob_pos, TrackType.SONG)
 
 
@@ -28,11 +32,6 @@ func clear() -> void:
 	recording_data = null
 
 func duplicate_track() -> TrackData:
-	var copy := SongTrackData.new(index, section_index, knob_position)
-	copy.master_volume = master_volume
-	copy.weights = weights
-	if recorded_audio_stream:
-		copy.recorded_audio_stream = recorded_audio_stream
-	if recording_data:
-		copy.recording_data = recording_data.duplicate()
+	var copy := SongTrackData.new()
+	_copy_persistent_fields_to(copy)
 	return copy

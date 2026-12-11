@@ -17,6 +17,7 @@ extends Resource
 const DEFAULT_BPM: int = 120
 const DEFAULT_BEATS_PER_SECTION: int = 16
 const DEFAULT_SWING: float = 0.05
+const SAVE_FORMAT_VERSION: String = "2.0"
 
 
 # ── Playback ─────────────────────────────────────────────────────────────────
@@ -43,7 +44,7 @@ const DEFAULT_SWING: float = 0.05
 
 @export var title: String = ""
 @export var created_at: String = ""
-@export var version: String = "1.0"
+@export var version: String = SAVE_FORMAT_VERSION
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -78,10 +79,13 @@ static func from_current() -> SongData:
 	# State originating outside SongData
 	song.soundbank = live.soundbank
 	song.soundbank_name = live.soundbank_name
-	song.created_at = Time.get_datetime_string_from_system(true)
+	song.title = live.title
+	song.created_at = live.created_at
+	if song.created_at.is_empty():
+		song.created_at = Time.get_datetime_string_from_system(true)
+	song.version = SAVE_FORMAT_VERSION
 
 	return song
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Restore: SongData → live state

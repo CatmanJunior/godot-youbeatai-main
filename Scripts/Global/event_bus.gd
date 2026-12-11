@@ -131,6 +131,10 @@ signal achievement_particles_requested()
 # ── UI ──
 ## Emitted to request toggling the settings menu open or closed.
 signal toggle_settings_menu_requested()
+## Emitted to show a confirmation prompt for an identified request.
+signal confirmation_requested(request_id: String, prompt: String)
+## Emitted when an identified confirmation prompt is accepted or cancelled.
+signal confirmation_resolved(request_id: String, confirmed: bool)
 
 # ── Buttons ──
 ## Emitted when the recording sample button is toggled on or off.
@@ -166,6 +170,8 @@ signal export_progress_update(progress: float)
 
 ## Emitted when saving has completed successfully, carrying the output file path.
 signal saving_completed(path: String)
+## Emitted when a song save, download, upload, validation, or load action fails.
+signal song_io_failed(message: String)
 ## Emitted to request saving the current song data to disk.
 signal save_song_requested()
 ## Emitted to request loading the last saved song data from disk.
@@ -175,11 +181,14 @@ signal load_song_requested()
 ## before the section_switch_requested signal fires the full UI cascade.
 signal song_loaded()
 
-## Emitted to request exporting the project. [code]mode_export_song[/code]: false for beat, true for song.
+## Emitted to request exporting the project.
+## [code]mode_export_song[/code]: false for beat, true for song.
 signal export_requested(mail: bool, mode_export_song: bool)
-## Emitted to request opening the export dialog. [code]mode_export_song[/code]: false for beat, true for song.
+## Emitted to request opening the export dialog.
+## [code]mode_export_song[/code]: false for beat, true for song.
 signal open_export_dialog_requested(mode_export_song: bool)
-## Emitted when the export button is pressed. [code]mode_export_song[/code]: false for beat, true for song.
+## Emitted when the export button is pressed.
+## [code]mode_export_song[/code]: false for beat, true for song.
 signal export_button_pressed(mode_export_song: bool)
 
 signal on_song_mode_changed()

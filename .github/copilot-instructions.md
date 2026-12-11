@@ -1,118 +1,79 @@
 ---
 name: YouBeatAI Workspace
-description: "Godot 4.6 music-creation game for children. Event-driven architecture with EventBus, static typing, and serializable data classes. Refer to STYLE_GUIDE.md and Ritme Robot Architecture.md for expanded conventions."
+description: "Use for all work in the YouBeatAI/Ritme Robot Godot project. Covers architecture, subsystem ownership, persistence, web exports, and validation."
 ---
 
-# YouBeatAI Workspace Instructions
+# YouBeatAI Agent Guide
 
-**Project:** YouBeatAI / Ritme Robot — A Godot 4.6 music-creation app for Dutch children (~10 years old). Drum loops with a beat-ring UI and an AI robot companion (Klappy).
+YouBeatAI (Ritme Robot) is a Godot 4.6 GDScript music-creation game for Dutch children around age ten. The main scene is [Scenes/main_menu.tscn](../Scenes/main_menu.tscn). Treat [project.godot](../project.godot), scenes, resources, and the implementation as the source of truth; the [README](../README.md) is only a short product overview.
 
-**Full Conventions:** [STYLE_GUIDE.md](../STYLE_GUIDE.md) | [Ritme Robot Architecture.md](../Ritme%20Robot%20Architecture.md)
+## Non-Negotiable Rules
 
----
+- Use Godot 4.6 APIs and GDScript, not C# despite the generated `.sln` files.
+- Keep new and changed GDScript statically typed and tab-indented. File-specific rules are in [gdscript.instructions.md](instructions/gdscript.instructions.md).
+- Preserve unrelated work in the dirty worktree. Do not rewrite `.tscn`, `.tres`, `.godot`, import, or UID files unless the task requires it.
+- Use `EventBus` for requests and notifications across independent systems. UI normally emits a request; the owning manager mutates state and emits the result. Direct access is acceptable for an object's owned children and for reading/writing the state autoload responsible for that data; do not add new cross-manager references or brittle scene-tree paths.
+- Put durable song data in `SongData` and its nested `Resource` models. Put transient playback, recording, selection, settings, and tutorial state in the appropriate runtime autoload or controller.
+- Work in `Experimental/` only when explicitly requested. It is not production architecture.
 
-## Quick Facts
+## Global Architecture
 
-| Aspect | Detail |
-|--------|--------|
-| **Engine** | Godot 4.6 with GDScript (not C#) |
-| **Architecture** | Pure event-driven via `EventBus` autoload |
-| **Typing** | Static typing mandatory (`func foo(x: int) -> String`) |
-| **Indentation** | Tabs (Godot default) |
-| **Main Scene** | `Scenes/main_menu.tscn` |
-| **Save Path** | `user://songs/last_save.tres` |
+The configured autoloads are defined in [project.godot](../project.godot):
 
----
+| Autoload | Owner and source of truth |
+|---|---|
+| `EventBus` | Cross-system signal contracts in [event_bus.gd](../Scripts/Global/event_bus.gd) |
+| `GameState` | Ephemeral session, playback, recording, and settings state in [game_state.gd](../Scripts/Global/game_state.gd) |
+| `SongState` | Live adapter over serializable `SongData`, plus current selections, in [song_state.gd](../Scripts/Global/song_state.gd) |
+| `TTSHelper` | Text-to-speech lifecycle in [tts_helper.gd](../Scripts/Global/tts_helper.gd) |
+| `FFT` | Spectrum analysis addon in [Fft.gd](../addons/fft/Fft.gd) |
 
-## Architecture
+When adding an EventBus contract, use `_requested` for commands and `_changed`, completed, or domain-event names for outcomes. Connect in `_ready()` and name non-lambda handlers `_on_<signal_name>`. Search [event_bus.gd](../Scripts/Global/event_bus.gd) before adding a signal.
 
-### Autoloads (Singletons)
+## System Map
 
-| Name | Path | Purpose |
-|------|------|---------|
-| `EventBus` | `Scripts/Global/event_bus.gd` | Central signal hub (60+ signals) |
-| `GameState` | `Scripts/Global/game_state.gd` | Runtime state (`playing`, `current_beat`, `is_recording`) |
-| `SongState` | `Scripts/Global/song_state.gd` | Persistent song model (wraps `SongData` resource) |
-| `FFT` | `addons/fft/Fft.gd` | Spectrum analysis |
+| System | Owning paths | Change guidance |
+|---|---|---|
+| Beat clock and sections | `Scripts/Managers/beat_manager.gd`, `section_manager.gd` | Keep tempo, swing, beat, loop, and section mutations in managers; publish results through `EventBus`. |
+| Song model and persistence | `Scripts/DataClasses/`, `Scripts/Managers/song_save_load_manager.gd` | `SongData -> SectionData -> TrackData` is the save boundary. Validate loaded data before replacing live state. |
+| Track playback | `Scripts/Audio/audio_player_manager.gd`, `Scripts/Audio/AudioPlayerClasses/` | Maintain the base/player subtype split for sample, synth, and song tracks. Drive playback from beat and state signals. |
+| Recording and analysis | `Scripts/Audio/`, `addons/fft/` | Keep microphone capture, WAV/runtime recording data, waveform UI, and FFT responsibilities separate. |
+| Soundbanks and synthesis | `Scripts/Managers/sound_bank_*.gd`, `Scripts/soundfont/`, `Resources/SoundBankMatrix/`, `Resources/SoundFonts/` | Treat `.tres` settings as data; preserve native extension and platform constraints. |
+| Beat ring and application UI | `Scripts/UI/`, `Scenes/UI_Components/`, `Scenes/Prefab/` | Controllers translate interaction into requests and render state/events. Reuse neighboring scene and button patterns. |
+| Tutorial and achievements | `Scripts/Tutorial/`, `Data/tutorial_steps.json` | Keep step data in JSON/data classes, conditions separate from outcomes, and visibility changes on existing EventBus contracts. |
+| Klappy companion | `Scripts/Klappy/`, `Scenes/Klappy_components/`, `Resources/Klappy/` | React to tutorial, achievement, playback, and TTS events without coupling managers to Klappy scene paths. |
+| Export and platform I/O | `Scripts/Exporters/`, `Scripts/Managers/song_save_load_manager.gd`, `export_presets.cfg` | Separate audio export from song persistence and gate browser/native behavior explicitly. |
+| Scene navigation | `Scripts/Managers/scene_changer.gd`, `Scenes/` | Keep transitions centralized and preserve the configured main scene. |
 
-### GameState vs SongState
+## Persistence Contract
 
-- **`GameState`** — Ephemeral runtime: `playing`, `current_beat`, `beat_progress`, `is_recording`, `microphone_volume`, user settings
-- **`SongState`** — On-disk model: wraps `SongData` resource; delegates `sections`, `bpm`, `total_beats`, `swing`, `song_track`
+- Persistent models extend `Resource` and expose serializable fields with `@export`; follow adjacent models under `Scripts/DataClasses/` rather than inventing dictionaries as the in-memory model.
+- Snapshot nested resources and typed arrays deliberately. Do not alias mutable live sections, tracks, recordings, or audio streams into a save snapshot.
+- Keep save-format validation and migration at the `SongData`/save-load boundary. A rejected upload must not partially mutate `SongState`.
+- After a successful load, rebuild runtime-only UI/audio objects in the order documented by the existing `song_loaded` and section-switch signals.
+- The native last-save path is `user://songs/last_save.tres`. Browser downloads/uploads are user-selected transfer flows, not replacements for `user://` runtime persistence.
 
-### Event-Driven Communication
+## Web and Export Constraints
 
-All inter-system communication flows through `EventBus`. **No direct manager references.** Full signal list: [Scripts/Global/event_bus.gd](../Scripts/Global/event_bus.gd)
+- Branch platform-specific filesystem and browser APIs with `OS.has_feature("web")`; `res://` is read-only at runtime and browser `user://` storage is quota-limited.
+- Use `JavaScriptBridge` only behind a web gate. Keep callback objects alive for as long as JavaScript can call them.
+- The `Web` preset in [export_presets.cfg](../export_presets.cfg) uses `export_filter="resources"` with an explicit `export_files` list. When a web feature adds or moves a script/resource, confirm it is included.
+- Windows, Linux, Android, and Web export presets exist. Do not change machine-specific output paths or signing/export settings unless requested.
+- Audio input, threads, FFT, SoundFont GDExtension binaries, and download/upload behavior need platform validation when touched.
 
-```gdscript
-# ✅ DO: Signal-based
-EventBus.section_switched.emit(new_section)
+## Scenes and Resources
 
-# ❌ DON'T: Direct coupling
-section_manager.switch_to(new_section)
-```
+- Follow the naming already used in the owning folder; this repository contains both `snake_case` scripts and `PascalCase` class/player scripts.
+- Use `snake_case` for ordinary new scripts/resources and `PascalCase` only when matching a nearby named-class or prefab convention.
+- Prefer scene-owned node references (`%UniqueName` or exported references where established) over long relative `$"../../..."` paths.
+- Keep persistent configuration in resources under `Resources/`; do not hard-code resource data into UI or manager scripts.
+- When changing a signal signature, exported property, node path, or resource type, search `.gd`, `.tscn`, and `.tres` consumers together.
 
-### Data Classes
+## Working and Validation Loop
 
-All persistent data in `Scripts/DataClasses/` extends `Resource` with `@export` properties. Hierarchy: `SongData` → `SectionData[]` → `TrackData` → `SampleTrackData` / `SynthTrackData`
-
----
-
-## Naming & File Conventions
-
-| Type | Convention | Example |
-|------|-----------|---------|
-| Regular scripts | `snake_case.gd` | `beat_manager.gd` |
-| Class files | `PascalCase.gd` + `class_name` | `SampleTrackPlayer.gd` |
-| Scene instances | `snake_case.tscn` | `main_menu.tscn` |
-| Prefab scenes | `PascalCase.tscn` in `Scenes/Prefab/` | `BeatButton.tscn` |
-| Resources | `snake_case.tres` | `runtime_bus_layout.tres` |
-
----
-
-## Key Directories
-
-| Path | Purpose |
-|------|---------|
-| `Scripts/Global/` | Autoload singletons + `tts_helper.gd` |
-| `Scripts/Managers/` | Core game logic (beat, sections, save/load, soundbank) |
-| `Scripts/Audio/` | Playback, recording, buses, waveform visualization |
-| `Scripts/DataClasses/` | Serializable resource models |
-| `Scripts/UI/` | Visual controllers and buttons |
-| `Scripts/Klappy/` | AI robot companion logic |
-| `Scripts/Tutorial/` | Tutorial and achievement system |
-| `Scenes/Prefab/` | Reusable scene prefabs |
-
-**Avoid:** `Scenes/Work_in_progress_scenes/`, `Experimental/`, `Scenes/OLD/`
-
----
-
-## Adding a New Feature
-
-1. **Data** → Create class in `Scripts/DataClasses/` extending `Resource` with `@export` vars
-2. **Signals** → Add to `Scripts/Global/event_bus.gd` (`_requested` for actions, `_changed` for state updates)
-3. **Logic** → New/extended manager in `Scripts/Managers/`
-4. **UI** → Controller in `Scripts/UI/` that emits `_requested` and listens to `_changed`
-5. **Wire** → Connect only via `EventBus` signals in `_ready()`
-
----
-
-## Common Tasks
-
-- **New track type setting:** `Scripts/TrackSettingsRes/` → register in `Scripts/Managers/track_settings_registry.gd` → emit `EventBus.track_settings_changed`
-- **Beat ring behavior:** `Scripts/Managers/beat_manager.gd` → `EventBus.beat_triggered`
-- **Audio effect:** `Scripts/Audio/AudioBanks/` → `SoundBankMatrix` resource → `EffectProfile`
-- **Scene transition:** Use `Scripts/Managers/scene_changer.gd`
-- **Save/Load song:** `Scripts/Managers/song_save_load_manager.gd` via `EventBus.save_song_requested` / `EventBus.load_song_requested`
-
----
-
-## Key Insights
-
-1. **No direct coupling** — All systems talk via EventBus signals
-2. **Static typing everywhere** — Catch errors at edit-time, not runtime
-3. **Managers are encapsulated** — Each has one job, one EventBus connection point
-4. **Data is serializable** — Everything extends `Resource` for save/load
-5. **Runtime vs persistent** — `GameState` ephemeral, `SongState` on-disk
-6. **Signal naming** — Listeners follow `_on_<signal_name>` pattern; use `_requested`/`_changed` suffixes
-7. **Tab indentation** — Godot default; don't mix spaces
+1. Start at the owning manager/model/controller and inspect its EventBus contracts, scene wiring, and one neighboring implementation.
+2. Make the smallest change that preserves subsystem ownership. Update data, signal, logic, and UI layers only when the feature crosses those boundaries.
+3. Check editor diagnostics for every changed script. Run the narrowest relevant test or test scene under `tests/`.
+4. If a Godot executable is available, parse/import-check with `godot --headless --path . --editor --quit` (substitute the installed 4.6 binary name/path). This repository has no wrapper and Godot may not be on `PATH`.
+5. Run the relevant scene in Godot 4.6 for behavior changes. For save/load, test a round trip and malformed input; for audio, test start/stop and cleanup; for web-only code, build and exercise the `Web` preset in a browser.
+6. There is no configured automated test framework or CI pipeline. State clearly which editor, manual, native, and web checks were or were not possible.

@@ -27,6 +27,8 @@ func apply_settings(settings: NotePlayerSettings) -> void:
 	sustain_combined = settings.sustain_combined
 
 func _ready():
+	# Allow short release tails without accumulating a full loop of voices.
+	max_voices = 4
 	setup()
 	# select instrument
 	channel_set_presetindex(0, 0, instrument)
@@ -84,9 +86,16 @@ func play_note(sequence_note: SequenceNote, delay: float = 0.0) -> void:
 	if sequence_note.velocity < min_velocity:
 		return
 
-	var hold := gate
-	if sustain_combined and sequence_note.duration > 1:
-		hold = float(sequence_note.duration) * SongState.beat_duration
+	# Swing cancels in pairs. An odd-length run has one extra swung step.
+	var steps := sequence_note.duration if sustain_combined else 1
+	var span := float(steps) * SongState.beat_duration
+	if steps % 2 == 1 and not GameState.is_recording:
+		var swing := SongState.swing if sequence_note.beat % 2 else -SongState.swing
+		span += SongState.beat_duration * swing
+	# Release slightly before the next attack, including at fast tempos.
+	var hold := maxf(0.001, span - 0.003)
+	if steps <= 1:
+		hold = minf(gate, hold)
 
 	var t: float = get_time() + delay
 	channel_note_on(t, 0, sequence_note.note, sequence_note.velocity)

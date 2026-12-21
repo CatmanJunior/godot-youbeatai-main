@@ -61,10 +61,9 @@ Tags starting with `no_` disable an otherwise enabled feature.
   sprites. Four consecutive fast windows (p95 below 19 ms) allow a 3D upgrade
   while stopped. An automatic downgrade sticks for the session to prevent
   repeated reloads. Recording, analysis, loading and export defer changes.
-- **Klappy** uses six gameplay clips for idle, clapping, stamping, speech,
-  happiness and sadness. Speech and blinks overlay the stationary head
-  during idle and clapping. Stamps and emotions use the face in the rendered
-  frames. A new body gesture can interrupt the last one. The microphone glow
+- **Klappy** uses full-body clips for idle, clapping, stomping, simultaneous
+  claps and stomps, speech, happiness and sadness. Speech interrupts gestures
+  and ignores beats until the utterance ends or is canceled. The microphone glow
   and light pad use tinted additive sprites. The background is unshaded.
 - **Audio stays live.** The C++ playback stream mixes active drum hits in the
   audio callback. Edits to gains and patterns take effect on a subsequent

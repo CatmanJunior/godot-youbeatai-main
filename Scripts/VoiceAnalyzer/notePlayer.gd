@@ -73,6 +73,8 @@ func cancel_scheduled_notes() -> void:
 	# Flush future note-ons before stopping held notes, including on seek.
 	if has_method(&"clear_events"):
 		call(&"clear_events")
+		# A section switch can also clear the preset queued by apply_settings().
+		channel_set_presetindex(0, 0, instrument)
 	note_off_all(0)
 
 func play_note(sequence_note: SequenceNote, delay: float = 0.0) -> void:

@@ -238,9 +238,13 @@ func _advance_clock(current_time: float) -> void:
 	_trigger_animations_on_beat(current_beat)
 
 func _trigger_animations_on_beat(beat: int) -> void:
-	if SongState.current_section.get_beat(0, beat):
+	var stomp: bool = SongState.current_section.get_beat(0, beat)
+	var clap: bool = SongState.current_section.get_beat(1, beat)
+	if stomp and clap:
+		EventBus.trigger_animation_requested.emit(KlappyAnimations.AnimationType.CLAP_STOMP)
+	elif stomp:
 		EventBus.trigger_animation_requested.emit(KlappyAnimations.AnimationType.STAMP)
-	if SongState.current_section.get_beat(1, beat):
+	elif clap:
 		EventBus.trigger_animation_requested.emit(KlappyAnimations.AnimationType.CLAP)
 
 func _get_swing_offset() -> float:

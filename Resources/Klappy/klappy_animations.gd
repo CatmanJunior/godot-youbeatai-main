@@ -8,7 +8,8 @@ enum AnimationType {
 	STAMP,
 	TALKING,
 	SAD,
-	HAPPY
+	HAPPY,
+	CLAP_STOMP
 }
 
 @onready var animation_tree: AnimationTree = $model/AnimationTree
@@ -49,7 +50,10 @@ func init():
 			#on_talking()
 
 func _on_trigger_animation(animation_type: int) -> void:
-	if animation_type == KlappyAnimations.AnimationType.CLAP:
+	if animation_type == AnimationType.CLAP_STOMP:
+		on_clap()
+		on_stamp()
+	elif animation_type == KlappyAnimations.AnimationType.CLAP:
 		on_clap()
 	elif animation_type == KlappyAnimations.AnimationType.STAMP:
 		on_stamp()

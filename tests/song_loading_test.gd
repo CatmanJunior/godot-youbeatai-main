@@ -41,6 +41,7 @@ func _run() -> void:
 	_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Overlay closes after main-menu load")
 	_check(SongState.pending_song == null, "Pending song consumed")
 	_check_loaded_song(song)
+	await _check_synth_playback()
 	var unvisited := SongState.sections[0].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
 	_check(unvisited.synth_waveform_visualizer == null, "Unvisited section defers waveform allocation")
 	var loaded := SongState.sections[1].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
@@ -62,6 +63,7 @@ func _run() -> void:
 		await loader._load_from_bytes(saved_bytes, "roundtrip_%d.ritme" % iteration)
 		_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Overlay closes after in-game load")
 		_check_loaded_song(song)
+		await _check_synth_playback()
 		_check(previous_sequence.get_ref() == null, "Reload releases the previous sequence")
 
 	EventBus.section_switch_requested.emit(0)
@@ -120,6 +122,19 @@ func _run() -> void:
 	get_tree().unload_current_scene()
 	await get_tree().create_timer(0.55).timeout
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _check_synth_playback() -> void:
+	var audio: AudioPlayerManager = get_tree().current_scene.get_node("Managers/AudioManagers/AudioPlayerManager")
+	var synth := audio.track_players[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackPlayer
+	var bus: int = AudioServer.get_bus_index(synth.note_player.bus)
+	synth._on_beat_triggered(2)
+	var peak: float = -200.0
+	var timeout: SceneTreeTimer = get_tree().create_timer(0.5)
+	while timeout.time_left > 0.0 and peak <= -90.0:
+		await get_tree().process_frame
+		peak = maxf(peak, AudioServer.get_bus_peak_volume_left_db(bus, 0))
+	_check(peak > -90.0, "Loaded synth produces audio")
 
 
 func _make_song() -> SongData:

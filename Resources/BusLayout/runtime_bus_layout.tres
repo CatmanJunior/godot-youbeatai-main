@@ -28,8 +28,14 @@ resource_name = "Record"
 resource_name = "SpectrumAnalyzer"
 fft_size = 0
 
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
+resource_name = "Master Limiter"
+ceiling_db = -1.0
+
 [resource]
 bus/0/volume_db = -6.5788474
+bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_master")
+bus/0/effect/0/enabled = true
 bus/1/name = &"SubMaster"
 bus/1/solo = false
 bus/1/mute = false

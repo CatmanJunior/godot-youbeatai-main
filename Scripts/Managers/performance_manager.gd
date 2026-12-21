@@ -172,7 +172,7 @@ func _load_preference() -> void:
 	GameState.performance_mode = mode
 
 func _set_quality(lightweight: bool) -> void:
-	lightweight = OS.has_feature("sprite_only") or (lightweight and FeatureFlags.performance_adjuster_enabled)
+	lightweight = FeatureFlags.sprite_only_enabled or (lightweight and FeatureFlags.performance_adjuster_enabled)
 	if GameState.lightweight_graphics == lightweight:
 		return
 	GameState.lightweight_graphics = lightweight

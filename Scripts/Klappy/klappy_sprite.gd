@@ -1,7 +1,6 @@
 class_name KlappySprite
 extends AnimatedSprite2D
 
-const HEAD_ORIGIN := Vector2(-70.5, -105.5)
 # Bulb centers in sprite-local pixels, measured on the trimmed Gameplay.tres frames.
 const BULB_CENTERS: Dictionary = {
 	&"clap_stomp": [
@@ -59,7 +58,6 @@ var _talking: bool = false
 var _bulb := ColorRect.new()
 var _bulb_material := ShaderMaterial.new()
 var _reacting: bool = false
-var _blinking: bool = false
 
 func _ready() -> void:
 	_bulb_material.shader = BULB_SHADER
@@ -76,11 +74,6 @@ func _ready() -> void:
 	EventBus.bpm_changed.connect(_on_tempo)
 	animation_finished.connect(_idle)
 	_on_tempo(SongState.bpm)
-	var blink := Timer.new()
-	blink.wait_time = 4.2
-	blink.timeout.connect(_blink)
-	add_child(blink)
-	blink.start()
 	_idle()
 
 func _on_tempo(bpm: float) -> void:
@@ -98,12 +91,10 @@ func _gesture(kind: int) -> void:
 		return
 	stop()
 	play(GESTURES[kind])
-	queue_redraw()
 
 func _idle() -> void:
 	stop()
 	animation = &"reset"
-	queue_redraw()
 
 func set_talking(active: bool) -> void:
 	if active == _talking:
@@ -111,12 +102,8 @@ func set_talking(active: bool) -> void:
 	_talking = active
 	if active:
 		play(&"mouth_talking")
-		queue_redraw()
 	else:
 		_idle()
-
-func _head_is_still() -> bool:
-	return animation in [&"reset", &"clap_solo", &"mouth_talking"]
 
 func set_lamp(tint: Color, strength: float, colors: bool) -> void:
 	_bulb.visible = colors or strength > 0.0
@@ -133,22 +120,3 @@ func _position_bulb() -> void:
 	# The bulb passes behind the head during the backward tilt.
 	_bulb.show_behind_parent = animation == &"interpertation_animation" and frame >= 53 and frame <= 76
 	_bulb.position = center - _bulb.size * 0.5
-
-func _blink() -> void:
-	if not is_visible_in_tree() or not _head_is_still():
-		return
-	_blinking = true
-	queue_redraw()
-	await get_tree().create_timer(0.09).timeout
-	_blinking = false
-	queue_redraw()
-
-func _draw() -> void:
-	# The stamp and emotion clips move the entire head. Use their baked faces.
-	if not _head_is_still():
-		return
-	if _blinking:
-		for eye: Vector2 in [Vector2(33, 110), Vector2(77, 111)]:
-			var center: Vector2 = HEAD_ORIGIN + eye
-			draw_circle(center, 20.0, Color("#bca58b"), true, -1.0, true)
-			draw_arc(center - Vector2(0, 10), 14.0, 0.3, PI - 0.3, 12, Color("#513f30"), 2.0, true)

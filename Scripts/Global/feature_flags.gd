@@ -1,5 +1,9 @@
 extends Node
 
+# Editor play only. Set both to false for 3D Klappy.
+const EDITOR_SPRITE_ONLY: bool = false
+const EDITOR_AUTO_QUALITY: bool = false
+
 const SPRITE_ONLY: String = "ritme_robot/alleen_2d_klappy"
 const OPTIONS: Dictionary[String, String] = {
 	"ritme_robot/lichtgloed_met_sprites": "no_sprite_glow",
@@ -21,7 +25,8 @@ var sprite_glow_enabled: bool = not OS.has_feature("no_sprite_glow")
 var live_analysis_enabled: bool = not OS.has_feature("no_live_analysis")
 var direct_web_files_enabled: bool = not OS.has_feature("no_direct_web_files")
 var single_trim_enabled: bool = not OS.has_feature("no_single_trim")
-var performance_adjuster_enabled: bool = not OS.has_feature("no_auto_quality")
+var sprite_only_enabled: bool = EDITOR_SPRITE_ONLY if OS.has_feature("editor") else OS.has_feature("sprite_only")
+var performance_adjuster_enabled: bool = EDITOR_AUTO_QUALITY if OS.has_feature("editor") else not OS.has_feature("no_auto_quality")
 var recording_error_messages_enabled: bool = not OS.has_feature("no_recording_errors")
 var native_drums_enabled: bool = not OS.has_feature("no_native_drums")
 var note_lookahead_enabled: bool = not OS.has_feature("no_note_lookahead")

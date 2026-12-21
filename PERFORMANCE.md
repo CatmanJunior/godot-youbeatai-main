@@ -29,25 +29,51 @@ together with the game data. Deploy them as one version.
 
 ## Feature switches
 
-Open Project → Export, select a preset and expand **Ritme Robot** in Options.
-The enabled editor plugin in `addons/ritme_export` stores choices per preset.
-Editor play uses the defaults in `Scripts/Global/feature_flags.gd`.
-The plugin adds a feature tag when a setting differs from its default.
-Tags starting with `no_` disable an otherwise enabled feature.
+Open **Project → Export**, select a preset and expand **Ritme Robot** under
+**Options**. Each preset saves its own choices. The defaults below apply to
+new presets and ordinary editor play. **Web (Low Specs)** overrides the
+default for **Alleen 2D Klappy**.
 
-- **Alleen 2D Klappy** forces sprites and omits the model. Only Low Specs
-  enables it by default. Turn it off and disable automatic quality for 3D.
-  A manually supplied `sprite_only` tag also forces sprites.
-- Automatic quality and recording error messages are independent switches.
-  Performance logging defaults off. The diagnostics command line still works.
-- Native drums, native voice analysis and native audio helpers fall back to
-  GDScript if disabled or unavailable. These switches control execution,
-  not packaging of shared extension binaries. Note lookahead needs the native
-  drum clock. Turning it off keeps on-beat synth and chord playback.
-- Turn off live analysis to defer pitch processing until recording stops.
-  Single-pass trimming and waveform caching can be disabled independently.
-- Disable sprite glow to use point lights. Disable direct Web file transfer
-  to use base64 with the same song format and size checks.
+The [export plugin](addons/ritme_export/export_options.gd) adds the listed
+[feature tag](Scripts/Global/feature_flags.gd) when you change a checkbox
+from its default. For example, clearing **Native drums** adds
+`no_native_drums`. Checking **Prestaties loggen** adds `performance_diagnostics`.
+
+### Graphics and feedback
+
+| Export option | Default | When checked | When unchecked | Feature tag |
+| --- | --- | --- | --- | --- |
+| Lichtgloed met sprites | On | Draws the microphone and pad glow with tinted additive sprites. | Uses Godot point lights for the glow. | `no_sprite_glow` |
+| Alleen 2D Klappy | Off | Forces 2D sprites and excludes Klappy’s 3D model assets from the export. | Includes the 3D model and lets the quality settings choose the renderer. | `sprite_only` |
+| Automatische beeldkwaliteit | On | In Auto mode, switches between sprites and 3D based on frame times, skipped beats and capture loss. | Uses 3D whenever the model is available. | `no_auto_quality` |
+| Foutmeldingen bij opname | On | Shows the reason for an interrupted recording for 15 seconds. | Hides the message. Recording and recovery logic stay active. | `no_recording_errors` |
+| Prestaties loggen | Off | Logs frame times, draw calls, skipped steps, beat lateness and capture losses. | Keeps diagnostics off unless launched with the user argument `--performance-diagnostics`. | `performance_diagnostics` |
+
+For fixed 3D, clear both **Alleen 2D Klappy** and **Automatische
+beeldkwaliteit**. A manually added `sprite_only` tag still forces 2D.
+
+### Playback and recording
+
+| Export option | Default | When checked | When unchecked | Feature tag |
+| --- | --- | --- | --- | --- |
+| Native drums | On | Mixes drum hits in the C++ audio callback using the audio clock. | Triggers drum hits from GDScript on the beat. | `no_native_drums` |
+| Noten vooruit plannen met native drums | On | Queues synth notes and chords ahead of the beat while the native drum clock is active. | Triggers notes and chords on the beat. | `no_note_lookahead` |
+| Stemanalyse tijdens opname | On | Processes pitch in small batches while recording, then finishes any remaining work after stopping. | Waits until recording stops to analyze pitch. | `no_live_analysis` |
+| Native stemanalyse | On | Uses the C++ voice analyzer to detect pitch. | Uses the GDScript analyzer. The live analysis switch still controls timing. | `no_native_voice` |
+| Native audiobewerking | On | Uses C++ helpers for mono and PCM conversion, sound onset detection and waveform calculation. | Runs those operations in GDScript. | `no_native_audio` |
+| Audio in een keer bijknippen | On | Removes the leading offset and limits recording length in one pass. | Trims the start first and caps the duration in a second pass. | `no_single_trim` |
+| Golfvormen bewaren | On | Reuses synth waveform data when the audio source and point count match. | Recalculates the waveform when redrawn. | `no_waveform_cache` |
+
+The three native options fall back to GDScript if the required extension
+is unavailable. Disabling them leaves the shared binaries in the export.
+Without native drums, synth notes and chords play on the beat even when
+lookahead is checked.
+
+### Web files
+
+| Export option | Default | When checked | When unchecked | Feature tag |
+| --- | --- | --- | --- | --- |
+| Directe bestandsoverdracht web | On | Reads browser files as an ArrayBuffer and writes song text directly with the save picker. | Transfers data through base64. The .ritme format and file size checks stay the same. | `no_direct_web_files` |
 
 ## What changes during play
 

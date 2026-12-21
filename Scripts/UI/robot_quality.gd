@@ -28,7 +28,7 @@ func _on_speech(_id: int, active: bool) -> void:
 		_sprite.set_talking(active)
 
 func _on_quality_changed(lightweight: bool) -> void:
-	var use_sprite: bool = (lightweight and FeatureFlags.performance_adjuster_enabled) or OS.has_feature("sprite_only") or not ResourceLoader.exists(MODEL_SCENE)
+	var use_sprite: bool = (lightweight and FeatureFlags.performance_adjuster_enabled) or FeatureFlags.sprite_only_enabled or not ResourceLoader.exists(MODEL_SCENE)
 	if use_sprite == (_sprite != null) and (_model or _sprite):
 		return
 	if use_sprite:

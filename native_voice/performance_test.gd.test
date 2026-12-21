@@ -1,0 +1,85 @@
+extends Node
+## Attach to a temporary test scene. Run in debug or release on Linux and Web.
+var failed: int = 0
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		failed += 1
+		push_error(label)
+
+func _ready() -> void:
+	if not ClassDB.class_exists(&"RhythmGridStream"):
+		_check(false, "Missing live extension")
+	else:
+		_grid()
+		_recording()
+		_wave()
+	print("PERFORMANCE TESTS errors=", failed)
+
+func _grid() -> void:
+	var pcm := PackedByteArray()
+	pcm.resize(2)
+	pcm.encode_s16(0, 16384)
+	var stream: AudioStream = ClassDB.instantiate(&"RhythmGridStream") as AudioStream
+	stream.call(&"set_layer", 0, pcm, true, false, 48000, 48000)
+	stream.call(&"set_layer", 1, pcm, true, false, 48000, 48000)
+	var voice: AudioStreamPlayback = stream.instantiate_playback()
+	voice.call(&"set_gains", Vector3(1.0, 0.5, 0.0))
+	voice.call(&"set_grid", 11, 4, 0.0, 0.125, 0.2, true)
+	voice.start()
+	# Awkward block size to ensure boundaries are independent of frame rate.
+	var impulses: Array[int] = []
+	for block: int in range(100):
+		var frames: PackedVector2Array = voice.mix_audio(1.0, 257)
+		for i: int in range(frames.size()):
+			if frames[i] != Vector2.ZERO:
+				_check(frames[i].is_equal_approx(Vector2(0.75, 0.75)), "Layer gain")
+				impulses.append(block * 257 + i)
+	_check(impulses == [0, 4800, 16800, 24000], "Grid onsets %s" % [impulses])
+	_check(is_equal_approx(voice.get_playback_position(), 25700.0 / 48000.0), "Audio position")
+	voice.call(&"set_grid", 4, 4, 0.5, 0.125, 0.2, false)
+	voice.call(&"set_gains", Vector3(0, 1, 0))
+	var edited: PackedVector2Array = voice.mix_audio(1.0, 24000)
+	_check(edited.size() == 24000 and edited[10300] == Vector2(0.5, 0.5) and edited[3100] == Vector2.ZERO, "Live edit")
+	voice.stop()
+	_check(not voice.is_playing(), "Stop")
+
+func _recording() -> void:
+	for wide: bool in [true, false]:
+		for stereo: bool in [true, false]:
+			var width: int = 2 if wide else 1
+			var stride: int = width * (2 if stereo else 1)
+			var wav := AudioStreamWAV.new()
+			wav.stereo = stereo
+			wav.format = AudioStreamWAV.FORMAT_16_BITS if wide else AudioStreamWAV.FORMAT_8_BITS
+			wav.mix_rate = 48000
+			for attack: int in [-1, 0, 20, 200]:
+				var data := PackedByteArray()
+				data.resize(256 * stride)
+				data.fill(0 if wide else 128)
+				if attack >= 0:
+					if wide:
+						data.encode_s16(attack * stride + stride - width, -32768)
+					else:
+						data[attack * stride + stride - width] = 0
+				wav.data = data
+				var trimmed := AudioHelpers.trim_sample_smart(wav, 20.0 / 48000.0, 0.01, 0.0, 48.0 / 48000.0) as AudioStreamWAV
+				var start: int = maxi(20, attack)
+				_check(trimmed.data == data.slice(start * stride, (start + 48) * stride), "Combined time/attack/cap")
+				_check(trimmed.stereo == stereo and trimmed.format == wav.format and trimmed.mix_rate == 48000, "WAV metadata")
+
+func _wave() -> void:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var raw := PackedByteArray()
+	raw.resize(16)
+	for i: int in range(8):
+		raw.encode_s16(i * 2, i * 4096)
+	wav.data = raw
+	var wave := SynthWaveform.new(null, 8, 50, 16, true)
+	wave.update_from_wav(wav, false)
+	_check(wave.offsets.size() == 8 and wave.offsets[0].is_equal_approx(Vector2(0, -49)), "Wave first")
+	_check(wave.offsets[2].is_equal_approx(Vector2(47.5, 0)), "Wave interior")
+	var copy := wave.duplicate_visualizer()
+	copy.update_from_wav(wav, false)
+	_check(copy.offsets == wave.offsets, "Cached offsets")

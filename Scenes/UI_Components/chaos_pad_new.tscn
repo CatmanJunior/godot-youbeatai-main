@@ -56,14 +56,12 @@ script = ExtResource("3_vhj50")
 ui_element = 8
 ui_reference = NodePath("..")
 
-[node name="MicLight" type="PointLight2D" parent="." unique_id=1165301474]
+[node name="MicLight" type="Sprite2D" parent="." unique_id=1165301474]
 position = Vector2(249.5, 471)
-scale = Vector2(0.66174203, 0.6278856)
-color = Color(1, 0.911449, 0.665059, 1)
-energy = 0.0
+scale = Vector2(1.131579, 1.073685)
 texture = ExtResource("1_c7cwa")
-texture_scale = 1.71
 script = ExtResource("5_uk2yi")
+color = Color(1, 0.911449, 0.665059, 1)
 
 [node name="ChaosPadTriangle" type="Control" parent="." unique_id=316722474 node_paths=PackedStringArray("corners")]
 layout_mode = 1

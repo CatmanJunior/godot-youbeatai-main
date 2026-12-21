@@ -41,6 +41,7 @@ func _run() -> void:
 	_test_ring(scene.get_node("UserInterface/BeatRing"))
 	_test_clock(clock)
 	_test_song_recovery()
+	_test_live_playback(clock)
 	_test_analysis()
 	_test_waveform()
 	_test_silent_layers(scene.get_node("Managers/AudioManagers/AudioPlayerManager"))
@@ -56,6 +57,9 @@ func _run() -> void:
 		await get_tree().create_timer(1.0).timeout
 		print("PERFORMANCE_UI_READY")
 		await get_tree().create_timer(5.0).timeout
+	# Give the audio thread time to release the microphone and the metronome.
+	get_tree().unload_current_scene()
+	await get_tree().create_timer(0.55).timeout
 	get_tree().quit(0 if _failures == 0 else 1)
 
 func _test_settings(settings: SettingsUI) -> void:
@@ -122,6 +126,24 @@ func _test_clock(clock: BeatManager) -> void:
 	EventBus.transport_resynchronised.disconnect(recovery_callback)
 	EventBus.swing_set_requested.emit(0.0)
 
+func _test_live_playback(clock: BeatManager) -> void:
+	var native: bool = ClassDB.class_exists(&"RhythmGridStream") and not OS.get_cmdline_user_args().has("--script-drums")
+	EventBus.beat_seek_requested.emit(0)
+	EventBus.playing_change_requested.emit(true)
+	_check(clock._drums.active() == native, "PCM drum grid starts when supported")
+	if native:
+		var elapsed := [0]
+		var count_steps: Callable = func(steps: int) -> void: elapsed[0] += steps
+		EventBus.scheduled_steps_elapsed.connect(count_steps)
+		clock._advance_clock(clock.last_beat_time + 251.0)
+		_check(elapsed[0] == 1 and GameState.current_beat == 2, "Covered visual stall counts the skipped recording step")
+		EventBus.scheduled_steps_elapsed.disconnect(count_steps)
+	EventBus.section_switch_requested.emit(1)
+	_check(GameState.current_beat == 0 and SongState.current_section_index == 1, "Seek uses the new section")
+	EventBus.playing_change_requested.emit(false)
+	_check(not clock._drums.active(), "Pause stops live audio")
+	EventBus.section_switch_requested.emit(0)
+
 func _test_analysis() -> void:
 	var imported_notes := Notes.new()
 	imported_notes.import_csv()
@@ -169,9 +191,6 @@ func _test_analysis() -> void:
 	_check(calls > 4, "Analysis yields across multiple steps")
 	_check(longest_ms < 20.0, "No full-analysis blocking step on the test host")
 	print("Analysis benchmark: synchronous=%.3f ms, two-hop max=%.3f ms, budgeted max=%.3f ms, steps=%d" % [synchronous_ms, legacy_longest_ms, longest_ms, calls])
-	expected.free()
-	actual.free()
-	legacy.get_staged_sequence().free()
 	var delayed := VoiceAnalyzer.new()
 	delayed.recording_delay_seconds = 0.8
 	delayed.start(11025.0, 8, 0.075)
@@ -367,7 +386,6 @@ func _test_recording(scene: Node) -> void:
 	synth._emit_sequence_ready(sequence, completed)
 	_check(track.recording_data == completed and track.sequence != null, "Completion updates its original section after switching")
 	_check(not GameState.is_processing_recording and messages.is_empty() and not status.visible, "Conversion clears its processing state on completion")
-	track.sequence.free()
 	track.sequence = null
 	EventBus.section_switch_requested.emit(0)
 	EventBus.status_message_requested.disconnect(callback)
@@ -389,7 +407,6 @@ func _test_preview_playback(scene: Node) -> void:
 	if GameState.is_processing_recording:
 		synth._cleanup_voice_analyzer()
 	if track.sequence:
-		track.sequence.free()
 		track.sequence = null
 
 func _test_song_recording(scene: Node) -> void:
@@ -461,19 +478,19 @@ func _test_quality() -> void:
 	FeatureFlags.performance_adjuster_enabled = false
 	GameState.performance_mode = 0
 	GameState.lightweight_graphics = false
-	PerformanceSettings._slow_windows = 0
+	PerformanceSettings._ignore_until_usec = 0
 	PerformanceSettings._reset_window()
 	for i: int in range(200):
 		PerformanceSettings.record_frame(35.0)
 	PerformanceSettings._process(0.0)
 	_check(not GameState.lightweight_graphics, "Disabled feature flag prevents automatic downgrade")
-	var robot: Node = get_tree().current_scene.get_node("UserInterface/Robot/Robot")
+	var robot: RobotQuality = get_tree().current_scene.get_node("UserInterface/Robot/Robot")
 	EventBus.performance_quality_changed.emit(true)
-	_check(robot.viewport_container.stretch_shrink == 1, "Disabled feature flag prevents robot viewport downscaling")
+	_check(robot._model != null and robot._sprite == null, "Disabled feature flag keeps the 3D robot")
 	FeatureFlags.performance_adjuster_enabled = true
 	PerformanceSettings._reset_window()
-	for i: int in range(200):
-		PerformanceSettings.record_frame(35.0)
+	for i: int in range(16):
+		PerformanceSettings.record_frame(410.0)
 	PerformanceSettings._process(0.0)
 	_check(GameState.lightweight_graphics, "Auto detects sustained slow frames")
 	GameState.performance_mode = 1
@@ -486,7 +503,12 @@ func _test_quality() -> void:
 	GameState.is_recording = false
 	PerformanceSettings._process(0.0)
 	_check(GameState.lightweight_graphics, "Pending quality applies safely")
-	_check(robot.viewport_container.stretch_shrink == 2, "Lightweight mode reduces actual robot viewport resolution")
+	_check(robot._sprite != null and robot._model == null, "Lightweight mode replaces the 3D viewport with a sprite")
+	EventBus.utterance_started.emit(3)
+	EventBus.trigger_animation_requested.emit(KlappyAnimations.AnimationType.CLAP)
+	_check(robot._sprite._talking and robot._sprite.animation == &"clap_solo", "Speech continues through a clap")
+	EventBus.utterance_ended.emit(3)
+	_check(not robot._sprite._talking, "Speech ends without interrupting the gesture")
 	PerformanceSettings._on_scene_changed()
 	PerformanceSettings.record_frame(35.0)
 	PerformanceSettings._process(0.0)

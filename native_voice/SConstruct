@@ -1,0 +1,9 @@
+import os
+env = SConscript(os.environ["GODOT_CPP"] + "/SConstruct")
+env.Append(CXXFLAGS=["-std=c++17"] if env["platform"] == "web" else [])
+env.Replace(SHLIBPREFIX="" if env["platform"] in ["web", "windows"] else "lib")
+name = "bin/rhythm_voice"
+if env["platform"] == "web":
+    name += ".threads" if env["threads"] else ".single"
+    name += ".wasm"
+Default(env.SharedLibrary(name, ["voice_analyzer.cpp"]))

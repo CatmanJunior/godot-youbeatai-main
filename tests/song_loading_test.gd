@@ -41,6 +41,11 @@ func _run() -> void:
 	_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Overlay closes after main-menu load")
 	_check(SongState.pending_song == null, "Pending song consumed")
 	_check_loaded_song(song)
+	var unvisited := SongState.sections[0].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
+	_check(unvisited.synth_waveform_visualizer == null, "Unvisited section defers waveform allocation")
+	var loaded := SongState.sections[1].tracks[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackData
+	var previous_sequence: WeakRef = weakref(loaded.sequence)
+	loaded = null
 	EventBus.track_selected.emit(SongTrackData.SONG_TRACK_INDEX)
 	_check(SongState.song_track.weights.is_equal_approx(SONG_WEIGHTS), "Selecting loaded song track preserves its mix")
 	_check(SongState.song_track.knob_position == song.song_track.knob_position, "Selecting loaded song track preserves its knob")
@@ -57,6 +62,7 @@ func _run() -> void:
 		await loader._load_from_bytes(saved_bytes, "roundtrip_%d.ritme" % iteration)
 		_check(get_tree().root.get_node_or_null("SongLoadingOverlay") == null, "Overlay closes after in-game load")
 		_check_loaded_song(song)
+		_check(previous_sequence.get_ref() == null, "Reload releases the previous sequence")
 
 	EventBus.section_switch_requested.emit(0)
 	_check_waveforms(false)
@@ -111,6 +117,8 @@ func _run() -> void:
 
 	EventBus.all_players_stop_requested.emit()
 	print("Song loading regression tests: %s" % ("PASS" if _failures == 0 else "%d failures" % _failures))
+	get_tree().unload_current_scene()
+	await get_tree().create_timer(0.55).timeout
 	get_tree().quit(0 if _failures == 0 else 1)
 
 

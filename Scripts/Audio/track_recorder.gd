@@ -29,6 +29,7 @@ func _ready() -> void:
 	EventBus.record_button_toggled.connect(_on_recording_button_toggled)
 	EventBus.recording_stopped.connect(_on_recording_stopped)
 	EventBus.beat_triggered.connect(_on_beat_triggered_during_record)
+	EventBus.scheduled_steps_elapsed.connect(_count_recorded_steps)
 	EventBus.recording_interrupted.connect(_on_recording_interrupted)
 	EventBus.load_song_requested.connect(_cancel_recording)
 	EventBus.restart_requested.connect(_cancel_recording)
@@ -197,17 +198,20 @@ func _synth_extra_beats() -> int:
 
 #------------------Event Handlers----------------------
 func _on_beat_triggered_during_record(_beat: int) -> void:
+	_count_recorded_steps(1)
+
+func _count_recorded_steps(steps: int) -> void:
 	if not GameState.is_recording or current_recording_data == null:
 		return
 	if current_recording_data.state != RecordingData.State.RECORDING:
 		return
 	match current_recording_data.track_type:
 		TrackData.TrackType.SYNTH:
-			_synth_beats_recorded += 1
+			_synth_beats_recorded += steps
 			if _synth_beats_recorded >= SongState.beats_per_section + _synth_extra_beats():
 				_stop_recording()
 		TrackData.TrackType.SONG:
-			_song_beats_recorded += 1
+			_song_beats_recorded += steps
 			if _song_beats_recorded >= _song_beats_to_record:
 				current_recording_data.actual_recording_length = current_recording_data.max_recording_length
 				_stop_recording()
@@ -250,8 +254,12 @@ func _post_process_sample(recording_data: RecordingData) -> void:
 	# Use the timestamp to skip the bulk of the silence, then do an amplitude
 	# scan on a small window around that point to find the precise attack onset.
 	var silent_lead_time: float = audio.get_length() - recording_data.actual_recording_length
-	audio = AudioHelpers.trim_sample_smart(audio, silent_lead_time)
-	audio = AudioHelpers.cap_audio_duration(audio, _calculate_max_recording_length(recording_data.track_type))
+	var duration: float = _calculate_max_recording_length(recording_data.track_type)
+	if FeatureFlags.single_trim_enabled:
+		audio = AudioHelpers.trim_sample_smart(audio, silent_lead_time, 0.01, 0.05, duration)
+	else:
+		audio = AudioHelpers.trim_sample_smart(audio, silent_lead_time)
+		audio = AudioHelpers.cap_audio_duration(audio, duration)
 	recording_data.audio_stream = audio
 	recording_data.state = RecordingData.State.RECORDING_DONE
 

@@ -15,6 +15,7 @@ func _ready() -> void:
 	_get_recorder()
 
 	EventBus.beat_triggered.connect(on_beat)
+	EventBus.scheduled_steps_elapsed.connect(_count_elapsed_steps)
 	EventBus.section_switched.connect(section_switched)
 	
 	EventBus.export_requested.connect(start_recording)
@@ -77,6 +78,10 @@ func _on_export_failed(message: String) -> void:
 	recorder.set_recording_active(false)
 	push_warning(message)
 	EventBus.status_message_requested.emit(message)
+
+func _count_elapsed_steps(count: int) -> void:
+	if recording:
+		data.actual_recording_length += SongState.beat_duration * count
 
 func on_beat(beat: int):
 	if not recording:

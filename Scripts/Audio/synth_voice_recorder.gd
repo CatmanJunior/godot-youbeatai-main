@@ -5,14 +5,13 @@ extends Node
 ## EventBus.sequence_ready when pitch analysis is complete.
 ## Add this as a sibling of TrackRecorder under Managers/AudioManagers.
 
-## Hop ceiling in addition to the elapsed-time budget. Slow devices may yield
-## within one hop; deferred analysis runs alongside the preview without blocking.
-const MAX_HOPS_PER_FRAME: int = 2
 const ANALYSIS_BUDGET_USEC: int = 6000
+const CAPTURE_BUDGET_USEC: int = 2000
 const CAPTURE_CHUNK_FRAMES: int = 4096
+const MAX_CAPTURE_CHUNKS: int = 4
 
-## Maximum VoiceAnalyzer hops processed per frame after recording stops.
-@export var post_stop_hops_per_frame: int = MAX_HOPS_PER_FRAME
+## Negative lets the deadline govern work. A positive override limits hops as well.
+@export var post_stop_hops_per_frame: int = -1
 
 ## Keep the final synth cap one audio frame shy of the loop boundary so the
 ## next section's first beat never bleeds into the exported tail.
@@ -123,13 +122,16 @@ func _on_recording_stopped(recording_data: RecordingData) -> void:
 ## playback uses the finalized audio.
 func _finalize_recorded_audio(recording_data: RecordingData) -> RecordingData:
 	if recording_data.audio_stream != null:
-		recording_data.audio_stream = AudioHelpers.trim_audio_by_time_offset(recording_data.audio_stream, GameState.recording_delay_seconds)
 		var section_length: float = SongState.beat_duration * SongState.beats_per_section
 		var end_guard_seconds: float = 0.0
 		if recording_data.audio_stream.mix_rate > 0:
 			end_guard_seconds = float(SYNTH_END_GUARD_FRAMES) / float(recording_data.audio_stream.mix_rate)
 		var safe_section_length: float = maxf(0.0, section_length - end_guard_seconds)
-		recording_data.audio_stream = AudioHelpers.cap_audio_duration(recording_data.audio_stream, safe_section_length)
+		if FeatureFlags.single_trim_enabled:
+			recording_data.audio_stream = AudioHelpers.trim_and_cap(recording_data.audio_stream, GameState.recording_delay_seconds, safe_section_length)
+		else:
+			var trimmed: AudioStream = AudioHelpers.trim_audio_by_time_offset(recording_data.audio_stream, GameState.recording_delay_seconds)
+			recording_data.audio_stream = AudioHelpers.cap_audio_duration(trimmed, safe_section_length) as AudioStreamWAV
 	return recording_data
 
 # ── Voice Analyzer ────────────────────────────────────────────────────────────
@@ -153,7 +155,9 @@ func _start_voice_analyzer() -> void:
 	# correctly calibrated; falls back to mix rate on desktop/mobile.
 	var sample_rate := float(AudioServer.get_mix_rate())
 	if OS.has_feature("web"):
-		sample_rate = float(AudioServer.get_input_mix_rate())
+		var input_rate: float = AudioServer.get_input_mix_rate()
+		if input_rate > 0.0:
+			sample_rate = input_rate
 		print("SynthVoiceRecorder: Detected web platform, using input mix rate of %d Hz for voice analysis." % int(sample_rate))
 	_voice_analyzer.start(sample_rate, SongState.beats_per_section, SongState.beat_duration)
 	if _audio_capture:
@@ -187,13 +191,14 @@ func _feed_voice_analyzer() -> void:
 	if _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
 		_report_capture_overflow()
 		return
-	var frames_available := _audio_capture.get_frames_available()
-	if frames_available <= 0:
+	if _audio_capture.get_frames_available() <= 0:
 		return
 	var started: int = Time.get_ticks_usec()
-	var stereo_buf := _audio_capture.get_buffer(mini(frames_available, CAPTURE_CHUNK_FRAMES))
-	var mono := _stereo_to_mono(stereo_buf)
-	_voice_analyzer.push_samples(mono, 0, ANALYSIS_BUDGET_USEC)
+	var deadline: int = started + CAPTURE_BUDGET_USEC
+	_drain_audio_capture(deadline)
+	var remaining: int = deadline - Time.get_ticks_usec()
+	if FeatureFlags.live_analysis_enabled and remaining > 0 and _audio_capture.get_frames_available() == 0:
+		_voice_analyzer.process_pending_hops(-1, remaining)
 	EventBus.performance_sample.emit(&"capture_feed_ms", float(Time.get_ticks_usec() - started) / 1000.0)
 
 func _report_capture_overflow() -> void:
@@ -210,14 +215,16 @@ func _finalize_voice_analysis(recording_data: RecordingData) -> void:
 		_fail_analysis()
 
 
-func _drain_audio_capture(max_hops: int) -> void:
-	if _audio_capture == null or _voice_analyzer == null:
-		return
-	var remaining := _audio_capture.get_frames_available()
-	if remaining > 0:
-		var buf := _audio_capture.get_buffer(mini(remaining, CAPTURE_CHUNK_FRAMES))
-		var mono := _stereo_to_mono(buf)
-		_voice_analyzer.push_samples(mono, max_hops)
+func _drain_audio_capture(deadline: int) -> void:
+	var chunks: int = MAX_CAPTURE_CHUNKS if FeatureFlags.live_analysis_enabled else 1
+	for chunk: int in range(chunks):
+		var frames: int = mini(_audio_capture.get_frames_available(), CAPTURE_CHUNK_FRAMES)
+		if frames <= 0:
+			break
+		var stereo: PackedVector2Array = _audio_capture.get_buffer(frames)
+		_voice_analyzer.push_samples(_stereo_to_mono(stereo), 0)
+		if Time.get_ticks_usec() >= deadline:
+			break
 
 
 func _start_post_stop_processing(recording_data: RecordingData) -> void:
@@ -233,10 +240,15 @@ func _continue_post_stop_processing() -> void:
 		return
 	var started: int = Time.get_ticks_usec()
 	if _audio_capture and _audio_capture.get_frames_available() > 0:
-		_drain_audio_capture(0)
+		_drain_audio_capture(started + ANALYSIS_BUDGET_USEC)
 		EventBus.performance_sample.emit(&"analysis_feed_ms", float(Time.get_ticks_usec() - started) / 1000.0)
+		if _audio_capture.get_frames_available() > 0:
+			return
+	var remaining: int = started + ANALYSIS_BUDGET_USEC - Time.get_ticks_usec()
+	if remaining <= 0:
 		return
-	var done := _voice_analyzer.process_finalize_step(post_stop_hops_per_frame, ANALYSIS_BUDGET_USEC)
+	var limit: int = post_stop_hops_per_frame if post_stop_hops_per_frame > 0 else -1
+	var done: bool = _voice_analyzer.process_finalize_step(limit, remaining)
 	EventBus.performance_sample.emit(&"analysis_step_ms", float(Time.get_ticks_usec() - started) / 1000.0)
 	if waveform_visualizer:
 		var progress: float = _voice_analyzer.get_processed_recording_time() / _pending_recording_data.audio_stream.get_length()
@@ -257,17 +269,13 @@ func _complete_post_stop_processing() -> void:
 
 func _emit_sequence_ready(sequence: Sequence, recording_data: RecordingData) -> void:
 	if recording_data == null or recording_data.track_data == null or SongState.get_track(recording_data.section_index, recording_data.track_data.index) != recording_data.track_data:
-		if sequence != null:
-			sequence.free()
 		_fail_analysis()
 		return
 	recording_data.track_data.recording_data = recording_data
 	recording_data.track_data.set_recording_audio_stream(recording_data)
 	if waveform_visualizer:
-		waveform_visualizer.clear_recording_preview()
-		waveform_visualizer.update_waveform(recording_data)
+		waveform_visualizer.commit_recording_preview(recording_data)
 		waveform_visualizer.reset_progress_bar(recording_data)
-		waveform_visualizer.refresh_current_section()
 	EventBus.set_recorded_stream_requested.emit(recording_data)
 	EventBus.sequence_ready.emit(sequence, recording_data.track_data)
 	_cleanup_voice_analyzer()
@@ -298,6 +306,8 @@ func _set_microphone_capture_enabled(enabled: bool) -> void:
 		AudioServer.set_bus_effect_enabled(_mic_bus_index, 0, enabled)
 
 func _stereo_to_mono(stereo: PackedVector2Array) -> PackedFloat32Array:
+	if FeatureFlags.native_audio_enabled and ClassDB.class_exists(&"RhythmVoiceCore") and ClassDB.class_has_method(&"RhythmVoiceCore", &"mono"):
+		return ClassDB.class_call_static(&"RhythmVoiceCore", &"mono", stereo)
 	var mono := PackedFloat32Array()
 	mono.resize(stereo.size())
 	for i in range(stereo.size()):

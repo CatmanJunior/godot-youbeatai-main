@@ -2,6 +2,7 @@ class_name SynthWaveform
 extends RefCounted
 ## Draws a circular waveform line from pre-computed sample data onto a Line2D node.
 
+var _source_id: int = 0
 var line: Line2D
 var points: int
 var base_dist: int
@@ -19,6 +20,7 @@ func _init(p_line: Line2D, p_points: int = 100, p_base_dist: int = 280, p_volume
 
 func duplicate_visualizer() -> SynthWaveform:
 	var copy := SynthWaveform.new(line, points, base_dist, volume_dist, reversed)
+	copy._source_id = _source_id
 	copy.offsets = offsets.duplicate()
 	return copy
 
@@ -26,12 +28,29 @@ func duplicate_visualizer() -> SynthWaveform:
 func update_line(samples: PackedFloat32Array, rate: float, length: float) -> void:
 	if not line:
 		return
+	_source_id = 0
 	offsets = _compute_circular_offsets(samples, rate, length, points)
 	_apply_offsets(offsets)
 
+func cache_offsets(wav: AudioStreamWAV, computed: PackedVector2Array) -> void:
+	_source_id = wav.get_instance_id()
+	offsets = computed
+
 func update_from_wav(wav: AudioStreamWAV, apply_to_line: bool = true) -> void:
+	# Takes are immutable. Replacing a take supplies a new WAV resource.
+	if FeatureFlags.waveform_cache_enabled and _source_id == wav.get_instance_id() and offsets.size() == points:
+		if apply_to_line:
+			_apply_offsets(offsets)
+		return
 	if wav.format != AudioStreamWAV.FORMAT_16_BITS and wav.format != AudioStreamWAV.FORMAT_8_BITS:
 		push_error("SynthWaveform: expected uncompressed PCM.")
+		return
+	_source_id = wav.get_instance_id()
+	if FeatureFlags.native_audio_enabled and ClassDB.class_exists(&"RhythmVoiceCore") and ClassDB.class_has_method(&"RhythmVoiceCore", &"waveform"):
+		offsets = ClassDB.class_call_static(&"RhythmVoiceCore", &"waveform", wav.data,
+				wav.format == AudioStreamWAV.FORMAT_16_BITS, wav.stereo, points, base_dist, -volume_dist if reversed else volume_dist)
+		if apply_to_line:
+			_apply_offsets(offsets)
 		return
 	var raw: PackedByteArray = wav.data
 	var bytes_per_sample: int = 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1

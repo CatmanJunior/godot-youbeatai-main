@@ -10,9 +10,13 @@ var _write_position: int = 0
 
 ## Extract the first channel of PCM WAV samples as floats in [-1, 1].
 static func get_samples(audio: AudioStreamWAV, downsample_factor: int = 1) -> PackedFloat32Array:
+	if downsample_factor <= 0:
+		return PackedFloat32Array()
 	var raw: PackedByteArray = audio.data
 	var channels: int = 2 if audio.stereo else 1
 	var is_16bit: bool = audio.format == AudioStreamWAV.FORMAT_16_BITS
+	if FeatureFlags.native_audio_enabled and ClassDB.class_exists(&"RhythmVoiceCore") and ClassDB.class_has_method(&"RhythmVoiceCore", &"pcm"):
+		return ClassDB.class_call_static(&"RhythmVoiceCore", &"pcm", raw, is_16bit, audio.stereo, downsample_factor)
 	var byte_step: int = (2 if is_16bit else 1) * channels * downsample_factor
 	@warning_ignore("integer_division")
 	var num_samples: int = raw.size() / byte_step

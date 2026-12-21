@@ -46,7 +46,15 @@ var bar_progress: float = 0.0
 
 var last_beat_time: float = float(Time.get_ticks_usec()) / 1000.0
 
-func _ready():
+var _drums := LiveDrumGrid.new()
+var _sources_changed: bool = false
+var _scheduled_duration: float = 0.0
+var _scheduled_swing: float = 0.0
+var _scheduled_steps: int = 0
+var _song_mode: bool = false
+var _scheduled_through: int = -1
+
+func _ready() -> void:
 	if track_settings_registry == null:
 		push_error("BeatManager: No TrackUISettingsRegistry assigned! Please assign one in the inspector.")
 
@@ -63,6 +71,13 @@ func _ready():
 	EventBus.beat_sprite_clicked.connect(_on_beat_sprite_clicked)
 	EventBus.beat_set_requested.connect(_set_beat)
 	EventBus.template_set.connect(_on_template_set)
+	EventBus.section_switched.connect(_on_section_changed)
+	EventBus.section_cleared.connect(_refresh_grid)
+	EventBus.section_loop.connect(func(_section: int, _loop: int) -> void: _refresh_grid())
+	EventBus.on_set_loop_count.connect(func(_section: int, _loops: int) -> void: _refresh_grid())
+	EventBus.set_recorded_stream_requested.connect(_on_recorded_stream)
+	EventBus.restart_requested.connect(_drums.stop)
+	EventBus.players_initialized.connect(func() -> void: _sources_changed = true)
 
 
 # --- BPM functions ---
@@ -75,32 +90,94 @@ func get_bar_progress() -> float:
 	var current_beat_with_progress = float(current_beat) + get_beat_progress()
 	return current_beat_with_progress / float(total_beats)
 
-func _on_play_pause_toggled():
-	playing = not playing
+func _on_play_pause_toggled() -> void:
+	_on_playing_change_requested(not playing)
 
-	if playing:
-		last_beat_time = float(Time.get_ticks_usec()) / 1000.0
-		EventBus.beat_triggered.emit(current_beat)
-
-	if not playing:
-		EventBus.all_players_stop_requested.emit()
-
-func _on_playing_change_requested(is_playing: bool):
+func _on_playing_change_requested(is_playing: bool) -> void:
 	if playing == is_playing:
 		return
 	playing = is_playing
-
 	if playing:
-		last_beat_time = float(Time.get_ticks_usec()) / 1000.0
-		EventBus.beat_triggered.emit(current_beat)
-	
-	if not playing:
+		_start_current_step()
+	else:
+		_drums.stop()
+		_scheduled_through = -1
 		EventBus.all_players_stop_requested.emit()
+
+func _on_section_changed(_section: SectionData) -> void:
+	_sources_changed = true
+	_clear_note_schedule()
+
+func _clear_note_schedule() -> void:
+	_scheduled_through = -1
+	EventBus.beat_schedule_cleared.emit()
+
+func _schedule_notes() -> void:
+	# Leave transitions to SectionManager. Never queue into an unknown section.
+	if not FeatureFlags.note_lookahead_enabled or not playing or not _drums.active():
+		return
+	var delay: float = beat_duration * (1.0 + _get_swing_offset()) - beat_elapsed
+	for step: int in range(current_beat + 1, mini(current_beat + 4, total_beats)):
+		if delay > 0.25:
+			break
+		if step > _scheduled_through and delay > 0.0:
+			EventBus.beat_upcoming.emit(step, delay)
+			_scheduled_through = step
+		delay += beat_duration * (1.0 + (_scheduled_swing if step % 2 else -_scheduled_swing))
+
+func _on_recorded_stream(data: RecordingData) -> void:
+	if data and data.track_data and data.track_type == TrackData.TrackType.SAMPLE:
+		_sources_changed = true
+
+func _refresh_grid() -> void:
+	_drums.refresh(last_beat_time)
+
+func _start_current_step() -> void:
+	beat_elapsed = 0.0
+	_update_progress()
+	_start_audio()
+	_scheduled_through = -1
+	EventBus.beat_triggered.emit(current_beat)
+	_schedule_notes()
+
+func _start_audio() -> void:
+	_sources_changed = false
+	_scheduled_duration = beat_duration
+	_scheduled_swing = 0.0 if GameState.is_recording else swing
+	_scheduled_steps = total_beats
+	_song_mode = GameState.song_mode_active
+	var now: float = Time.get_ticks_usec() / 1000.0
+	last_beat_time = now - beat_elapsed * 1000.0
+	_drums.start(get_tree(), now, beat_elapsed)
 
 func _process(_delta: float) -> void:
 	if playing:
-		_advance_clock(float(Time.get_ticks_usec()) / 1000.0)
+		var now: float = _drums.time_ms()
+		var effective_swing: float = 0.0 if GameState.is_recording else swing
+		if _scheduled_steps != total_beats:
+			_sources_changed = true
+			_clear_note_schedule()
+			if current_beat >= total_beats and total_beats > 0:
+				current_beat %= total_beats
+		if _scheduled_duration != beat_duration or _scheduled_swing != effective_swing or _song_mode != GameState.song_mode_active:
+			_clear_note_schedule()
+			# Preserve the fractional position of the current step on tempo changes.
+			if _scheduled_duration != beat_duration or _scheduled_swing != effective_swing:
+				var previous: float = _scheduled_duration * (1.0 + (_scheduled_swing if current_beat % 2 else -_scheduled_swing))
+				if previous > 0.0:
+					last_beat_time = now - (now - last_beat_time) * beat_duration * (1.0 + _get_swing_offset()) / previous
+			_scheduled_duration = beat_duration
+			_scheduled_swing = effective_swing
+			_song_mode = GameState.song_mode_active
+			_refresh_grid()
+		_advance_clock(now)
+		if playing and _sources_changed:
+			_start_audio()
+		_schedule_notes()
 	_update_progress()
+
+func _exit_tree() -> void:
+	_drums.stop()
 
 func _update_progress() -> void:
 	beat_progress = get_beat_progress()
@@ -133,7 +210,13 @@ func _advance_clock(current_time: float) -> void:
 	beat_elapsed = maxf(0.0, (current_time - last_beat_time) / 1000.0)
 	_update_progress()
 	EventBus.performance_sample.emit(&"beat_lateness_ms", elapsed_ms - first_step_ms)
-	if steps > 1:
+	if loops > 0:
+		_scheduled_through = -1
+	if steps > 1 and loops == 0 and _drums.active() and current_beat <= _scheduled_through:
+		EventBus.scheduled_steps_elapsed.emit(steps - 1)
+		EventBus.performance_sample.emit(&"skipped_visual_steps", float(steps - 1))
+	elif steps > 1:
+		_scheduled_through = -1
 		if GameState.is_exporting:
 			EventBus.export_failed.emit("Het bewaren is onderbroken. Probeer het nog een keer.")
 		if GameState.is_recording:
@@ -146,6 +229,7 @@ func _advance_clock(current_time: float) -> void:
 			_update_progress()
 		EventBus.all_players_stop_requested.emit()
 		EventBus.transport_loops_skipped.emit(loops)
+		_refresh_grid()
 		EventBus.transport_resynchronised.emit(steps, loops)
 		EventBus.performance_sample.emit(&"skipped_steps", float(steps))
 		return
@@ -186,6 +270,7 @@ func _on_beat_sprite_clicked(p_track: int, beat: int):
 func _set_beat(track: int, beat: int, active: bool):
 	"""Set a beat to active or inactive"""
 	SongState.current_section.set_beat(track, beat, active)
+	_refresh_grid()
 	EventBus.beat_state_changed.emit(track, beat, active)
 
 
@@ -216,22 +301,20 @@ static func calculate_beat_duration(p_bpm: int, _p_total_beats: int, _beats_per_
 
 #-------------------Event Handlers----------------------
 
-func _on_beat_seek_requested(beat: int):
-		#reset beat progress to ensure accurate seeking
-		beat_elapsed = 0.0
-		beat_progress = 0.0
-		bar_progress = 0.0
-		GameState.beat_progress = 0.0
-		GameState.bar_progress = float(beat) / float(total_beats)
-		last_beat_time = float(Time.get_ticks_usec()) / 1000.0
-		current_beat = beat
-		if playing:
-			EventBus.beat_triggered.emit(beat)
+func _on_beat_seek_requested(beat: int) -> void:
+	current_beat = beat
+	beat_elapsed = 0.0
+	_update_progress()
+	if playing:
+		EventBus.all_players_stop_requested.emit()
+		_start_current_step()
 
 func _on_template_set(actives: Array) -> void:
 	SongState.current_section.set_beat_actives(actives)
+	_refresh_grid()
 
 func _on_soundbank_loaded(bank: SoundBank) -> void:
+	_sources_changed = true
 	print("Soundbank loaded: %s" % bank)
 	bpm = bank.bpm
 	swing = bank.swing * swing_reduce_amount

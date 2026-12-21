@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cawoo3gsyyym5" path="res://Resources/Klappy/Klappy.tscn" id="3_7cjo4"]
+[ext_resource type="Material" uid="uid://dnd3ulqwmqteq" path="res://Resources/Klappy/Materials/M_Klappy_body.tres" id="3_p4sun"]
+[ext_resource type="Material" uid="uid://c421qn87d0g6f" path="res://Resources/Klappy/Materials/M_Klappy_Lamp.tres" id="4_rjnos"]
+[ext_resource type="Material" uid="uid://bd57mrnx7ghq1" path="res://Resources/Klappy/Materials/M_Klappy_Legs.tres" id="5_xhqqu"]
+[ext_resource type="Material" uid="uid://b4ov3m707x820" path="res://Resources/Klappy/Materials/M_Klappy_Arms.tres" id="6_swrgv"]
+[ext_resource type="Material" uid="uid://cdlns5hnhw21u" path="res://Resources/Klappy/Materials/M_Klappy_Transparant.tres" id="7_ytrrs"]
+
+[node name="SubViewportContainer" type="SubViewportContainer" unique_id=2110113658]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.5
+offset_top = -152.5
+offset_right = 162.5
+offset_bottom = 136.5
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(1.2, 1.2)
+mouse_filter = 2
+stretch = true
+metadata/_edit_use_anchors_ = true
+
+[node name="SubViewport" type="SubViewport" parent="." unique_id=313279592]
+transparent_bg = true
+handle_input_locally = false
+size = Vector2i(403, 289)
+render_target_update_mode = 4
+
+[node name="Klappy" parent="SubViewport" unique_id=1167922712 instance=ExtResource("3_7cjo4")]
+
+[node name="Camera3D" parent="SubViewport/Klappy" index="0" unique_id=948296298]
+transform = Transform3D(0.951057, 0, 0.309017, 0, 1, 0, -0.309017, 0, 0.951057, 1.585, 2.722, 4.93)
+current = true
+
+[node name="Skeleton3D" parent="SubViewport/Klappy/model/Robot" parent_id_path=PackedInt32Array(1167922712, 386737351, 1216253880) index="0" unique_id=1998765177]
+bones/4/position = Vector3(-3.1793461e-12, 0.014834762, -3.9300735e-10)
+bones/4/scale = Vector3(1, 0.9999999, 0.9999998)
+
+[node name="DNT_001" parent="SubViewport/Klappy/model/Robot/Skeleton3D" index="0" unique_id=354722409]
+surface_material_override/0 = ExtResource("3_p4sun")
+surface_material_override/1 = ExtResource("4_rjnos")
+surface_material_override/2 = ExtResource("5_xhqqu")
+surface_material_override/3 = ExtResource("6_swrgv")
+surface_material_override/4 = ExtResource("7_ytrrs")
+
+[node name="BoneAttachment3D" parent="SubViewport/Klappy/model/Robot/Skeleton3D" index="1" unique_id=1510419203]
+transform = Transform3D(0.99999416, 0.003290141, -0.00088793214, 0.0027292878, -0.9292404, -0.3694651, -0.0020406959, 0.36946058, -0.9292438, -0.000135707, 0.009322002, 0.024059135)
+
+[node name="Colors" parent="SubViewport/Klappy/model/Robot/Skeleton3D/BoneAttachment3D" index="0" unique_id=1104109192]
+transform = Transform3D(0.009031146, -0.0001372144, 0.0042918045, -0.003933228, 0.003745788, 0.008396357, -0.0017228298, -0.009270937, 0.0033289068, 0.0029525042, -0.0017039418, 0.025207162)
+visible = false
+
+[node name="blue" parent="SubViewport/Klappy/model/Robot/Skeleton3D/BoneAttachment3D/Colors" index="0" unique_id=604009490]
+transform = Transform3D(6.712081, 0.008380162, -0.76020694, -0.004124958, 6.7548933, 0.03804229, 0.7602408, -0.037336346, 6.7119794, -0.8024586, 4.458962, 0.91024363)
+
+[node name="Green" parent="SubViewport/Klappy/model/Robot/Skeleton3D/BoneAttachment3D/Colors" index="1" unique_id=90235402]
+transform = Transform3D(6.712081, 0.008380162, -0.76020694, -0.004124958, 6.7548933, 0.03804229, 0.7602408, -0.037336346, 6.7119794, 0.2360034, 4.458322, 1.0278649)
+
+[node name="Red" parent="SubViewport/Klappy/model/Robot/Skeleton3D/BoneAttachment3D/Colors" index="2" unique_id=405690465]
+transform = Transform3D(6.712081, 0.008380162, -0.76020694, -0.004124958, 6.7548933, 0.03804229, 0.7602408, -0.037336346, 6.7119794, -0.255496, 5.0385585, 0.96890837)
+
+[node name="Yellow" parent="SubViewport/Klappy/model/Robot/Skeleton3D/BoneAttachment3D/Colors" index="3" unique_id=2054928033]
+transform = Transform3D(6.712081, 0.008380162, -0.76020694, -0.004124958, 6.7548933, 0.03804229, 0.7602408, -0.037336346, 6.7119794, -0.22104624, 3.7759776, 0.9799663)
+
+[editable path="SubViewport/Klappy"]
+[editable path="SubViewport/Klappy/model"]

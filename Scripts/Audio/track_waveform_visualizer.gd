@@ -31,7 +31,7 @@ func _ready() -> void:
 		_tween.append(null)
 	EventBus.section_added.connect(_on_section_added)
 	EventBus.section_switched.connect(_on_section_switched)
-	EventBus.song_loaded.connect(_on_song_loaded)
+	EventBus.set_recorded_stream_requested.connect(_on_recorded_stream)
 	EventBus.synth_progress_bar_visible_requested.connect(_set_progress_bar_visible)
 	EventBus.track_selected.connect(_on_track_selected)
 	EventBus.countdown_show_requested.connect(_on_countdown_show_requested)
@@ -72,6 +72,12 @@ func _on_section_switched(new_section_data: SectionData) -> void:
 		_preview_overlay.visible = false
 	for i in range(waveform_lines.size()):
 		var track: SynthTrackData = new_section_data.tracks[i + _sample_track_amount] as SynthTrackData
+		if waveform_lines[i] and (track.synth_waveform_visualizer == null or not FeatureFlags.waveform_cache_enabled):
+			track.synth_waveform_visualizer = _new_visualizer(i)
+			# Compute a saved waveform on its first visit. A temporary preview
+			# must never change the cached points of the previous take.
+			if track.recorded_audio_stream is AudioStreamWAV:
+				track.synth_waveform_visualizer.update_from_wav(track.recorded_audio_stream as AudioStreamWAV, false)
 		var has_waveform: bool = track.recorded_audio_stream != null and track.synth_waveform_visualizer != null and not track.synth_waveform_visualizer.offsets.is_empty()
 		if waveform_lines[i]:
 			waveform_lines[i].points = track.synth_waveform_visualizer.offsets if has_waveform else PackedVector2Array()
@@ -113,36 +119,23 @@ func _on_track_selected(track_index: int):
 
 
 
-func _on_song_loaded() -> void:
-	# Rebuild SynthWaveform visualizer instances for every loaded section, and
-	# pre-compute waveform offsets for sections that have a voice recording.
-	for section in SongState.sections:
-		for i in range(waveform_lines.size()):
-			if not waveform_lines[i]:
-				continue
-			var cfg: Dictionary = LINE_CONFIGS[i]
-			var visualizer := SynthWaveform.new(
-				waveform_lines[i],
-				cfg.points,
-				cfg.base_dist,
-				cfg.volume_dist,
-				cfg.reversed
-			)
-			var track: TrackData = section.tracks[i + _sample_track_amount]
-			track.synth_waveform_visualizer = visualizer
-			if track.recorded_audio_stream is AudioStreamWAV:
-				var wav := track.recorded_audio_stream as AudioStreamWAV
-				visualizer.update_from_wav(wav)
-			visualizer.set_color(track_settings.get_synth_track(i).track_color)
+func _new_visualizer(index: int) -> SynthWaveform:
+	var cfg: Dictionary = LINE_CONFIGS[index]
+	return SynthWaveform.new(waveform_lines[index], cfg.points, cfg.base_dist, cfg.volume_dist, cfg.reversed)
 
+func _on_recorded_stream(data: RecordingData) -> void:
+	if not data or not data.audio_stream:
+		return
+	var track := data.track_data as SynthTrackData
+	if track and track.synth_waveform_visualizer:
+		track.synth_waveform_visualizer.update_from_wav(data.audio_stream, false)
 
-func _on_section_added(section_index: int, _tex: Texture2D):
-	for i in range(waveform_lines.size()):
+func _on_section_added(section_index: int, _tex: Texture2D) -> void:
+	for i: int in range(waveform_lines.size()):
 		if waveform_lines[i]:
-			var cfg = LINE_CONFIGS[i]
-			var visualizer = SynthWaveform.new(waveform_lines[i], cfg.points, cfg.base_dist, cfg.volume_dist, cfg.reversed)
-			var section_data = SongState.sections[section_index]
-			section_data.tracks[i+_sample_track_amount].synth_waveform_visualizer = visualizer  # Link visualizer to track data
+			var track: SynthTrackData = SongState.sections[section_index].tracks[i + _sample_track_amount] as SynthTrackData
+			if not track.synth_waveform_visualizer:
+				track.synth_waveform_visualizer = _new_visualizer(i)
 
 func update_progress_bar(rec_data: RecordingData, percentage: float) -> void:
 	var track_index = rec_data.track_data.index
@@ -196,6 +189,8 @@ func update_recording_preview(progress: float) -> void:
 		return
 	_preview_progress = new_progress
 	var revealed_points: int = int(_preview_progress * _preview_final_offsets.size())
+	if revealed_points == _preview_revealed_points:
+		return
 	for i: int in range(_preview_revealed_points, revealed_points):
 		_preview_offsets[i] = _preview_final_offsets[i]
 	_preview_revealed_points = revealed_points
@@ -205,7 +200,15 @@ func update_recording_preview(progress: float) -> void:
 	refresh_current_section()
 
 
+func commit_recording_preview(rec_data: RecordingData) -> void:
+	if _preview_recording == rec_data:
+		var track: SynthTrackData = rec_data.track_data as SynthTrackData
+		track.synth_waveform_visualizer.cache_offsets(rec_data.audio_stream, _preview_final_offsets)
+	clear_recording_preview()
+
 func clear_recording_preview() -> void:
+	if _preview_recording == null:
+		return
 	if _preview_overlay:
 		_preview_overlay.get_parent().remove_child(_preview_overlay)
 		_preview_overlay.queue_free()

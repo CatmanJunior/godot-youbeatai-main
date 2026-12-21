@@ -32,16 +32,16 @@ window.ritmeRobotFiles = {
 	hasSavePicker: function () {
 		return typeof window.showSaveFilePicker === 'function' && window.self === window.top;
 	},
-	save: function (b64, name, callback) {
+	save: function (songText, name, callback, direct) {
 		(async function () {
 			try {
 				const handle = await window.showSaveFilePicker({
 					suggestedName: name,
 					types: [{ description: 'Ritme Robot liedje', accept: { 'application/octet-stream': ['.ritme'] } }],
 				});
-				const blob = await (await fetch('data:application/octet-stream;base64,' + b64)).blob();
 				const writable = await handle.createWritable();
-				await writable.write(blob);
+				const data = direct ? songText : await (await fetch('data:application/octet-stream;base64,' + songText)).blob();
+				await writable.write(data);
 				await writable.close();
 				callback(handle.name);
 			} catch (e) {
@@ -49,7 +49,7 @@ window.ritmeRobotFiles = {
 			}
 		})();
 	},
-	open: function (callback) {
+	open: function (callback, maxBytes, direct) {
 		const input = document.createElement('input');
 		input.type = 'file';
 		input.accept = '.ritme';
@@ -58,15 +58,18 @@ window.ritmeRobotFiles = {
 			if (!file) {
 				return;
 			}
+			if (file.size > maxBytes) {
+				callback(file.name, null, file.size);
+				return;
+			}
 			const reader = new FileReader();
 			reader.onload = function () {
-				const url = String(reader.result);
-				callback(file.name, url.substring(url.indexOf(',') + 1), file.size);
+				callback(file.name, direct ? reader.result : reader.result.split(',')[1], file.size);
 			};
 			reader.onerror = function () {
-				callback(file.name, '', file.size);
+				callback(file.name, null, file.size);
 			};
-			reader.readAsDataURL(file);
+			if (direct) reader.readAsArrayBuffer(file); else reader.readAsDataURL(file);
 		};
 		input.click();
 	},
@@ -144,7 +147,9 @@ func _save_song() -> void:
 		if _js_files != null and bool(_js_files.call("hasSavePicker")):
 			_pending_save_bytes = bytes
 			_pending_save_name = file_name
-			_js_files.call("save", Marshalls.raw_to_base64(bytes), file_name, _js_save_callback)
+			var direct: bool = FeatureFlags.direct_web_files_enabled
+			var payload: String = bytes.get_string_from_utf8() if direct else Marshalls.raw_to_base64(bytes)
+			_js_files.call("save", payload, file_name, _js_save_callback, direct)
 		else:
 			_download(bytes, file_name)
 		return
@@ -159,7 +164,7 @@ func _load_song() -> void:
 		return
 	if OS.has_feature("web"):
 		if _js_files != null:
-			_js_files.call("open", _js_load_callback)
+			_js_files.call("open", _js_load_callback, MAX_FILE_SIZE, FeatureFlags.direct_web_files_enabled)
 		return
 	_load_dialog.popup_centered_ratio(0.6)
 
@@ -388,7 +393,7 @@ func _on_web_save_finished(args: Array) -> void:
 	_pending_save_bytes = PackedByteArray()
 
 
-## JS callback: [file name, base64 contents, file size].
+## JS callback: [file name, ArrayBuffer or base64, file size].
 func _on_web_file_opened(args: Array) -> void:
 	if args.size() < 3:
 		return
@@ -398,8 +403,10 @@ func _on_web_file_opened(args: Array) -> void:
 	if int(args[2]) > MAX_FILE_SIZE:
 		_fail(ERROR_TOO_LARGE)
 		return
-	var base64 := str(args[1])
-	if base64.is_empty():
+	if not FeatureFlags.direct_web_files_enabled and args[1] is String and int(args[2]) > 0:
+		await _restore_from_bytes(Marshalls.base64_to_raw(args[1]), source_name)
+		return
+	if not args[1] is JavaScriptObject or not JavaScriptBridge.is_js_buffer(args[1]) or int(args[2]) <= 0:
 		_fail(SongData.ERROR_INVALID)
 		return
-	await _restore_from_bytes(Marshalls.base64_to_raw(base64), source_name)
+	await _restore_from_bytes(JavaScriptBridge.js_buffer_to_packed_byte_array(args[1]), source_name)

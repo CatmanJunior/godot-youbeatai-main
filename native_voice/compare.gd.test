@@ -1,0 +1,47 @@
+extends SceneTree
+
+func _initialize():
+	call_deferred("_test")
+
+func _run(analyzer, samples, staged):
+	var started := Time.get_ticks_usec()
+	analyzer.summary_diagnostics_enabled = false
+	analyzer.start(44100.0, 4, 0.25)
+	for i in range(0, samples.size(), 2048):
+		analyzer.push_samples(samples.slice(i, i + 2048), 0)
+	if staged:
+		analyzer.begin_staged_finalize()
+		for i in range(128):
+			if analyzer.process_finalize_step(1, 0):
+				return analyzer.get_staged_sequence()
+		return null
+	var result = analyzer.finalize()
+	print("Native=", analyzer._native != null, " elapsed us=", Time.get_ticks_usec() - started)
+	return result
+
+func _test():
+	if not ClassDB.class_exists(&"RhythmVoiceCore"):
+		push_error("Build the native extension before comparing")
+		quit(1)
+		return
+	for frequency in [0.0, 220.0, 440.0]:
+		var samples := PackedFloat32Array()
+		for i in range(44100):
+			samples.append(0.3 * sin(TAU * frequency * i / 44100.0) if i < 33075 else 0.0)
+		for staged in [false, true]:
+			var reference := VoiceAnalyzer.new()
+			reference._native = null
+			reference._pitch_detector.native_kernel = null
+			var a = _run(reference, samples, staged)
+			var b = _run(VoiceAnalyzer.new(), samples, staged)
+			if not a or not b or a.notes.size() != b.notes.size():
+				quit(1)
+				return
+			for i in range(a.notes.size()):
+				for key in ["beat", "duration", "velocity", "note"]:
+					if a.notes[i].get(key) != b.notes[i].get(key):
+						push_error("Mismatch in " + key)
+						quit(1)
+						return
+	print("VoiceAnalyzer comparison passed")
+	quit()

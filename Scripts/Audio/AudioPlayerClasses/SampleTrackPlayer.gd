@@ -4,6 +4,7 @@ extends TrackPlayerBase
 var BUS_SUFFIXES : Array[String] = ["Main", "Alt", "Rec"]
 
 var BUS_PREFIX : String = "Sample"
+var live_voice: AudioStreamPlayback
 var _recent_hits: Dictionary[int, PackedFloat64Array] = {}
 var _needs_restore: Array[bool] = [false, false, false]
 
@@ -31,6 +32,7 @@ func set_streams(a: AudioStream, b: AudioStream, rec: AudioStream=null) -> void:
 
 func _ready() -> void:
 	super._ready()
+	add_to_group(&"live_drum_sources")
 	EventBus.play_track_requested.connect(_on_play_track_requested)
 
 func setup(index: int, parent_bus: String, _settings = null, pan: float = 0.0) -> void:
@@ -68,6 +70,8 @@ func _on_section_switched(_new : SectionData) -> void:
 	set_volume_db(_new.tracks[track_index].master_volume) # apply new section's master volume for this track
 
 func _on_beat_triggered(beat: int) -> void:
+	if live_voice:
+		return
 	var data := track_data as SampleTrackData
 	if data and data.get_beat_active(beat):
 		play()
@@ -103,8 +107,13 @@ func play(offset: float = 0.0) -> void:
 		else:
 			players[layer].play(offset)
 
+func update_live_gains() -> void:
+	if live_voice:
+		live_voice.call(&"set_gains", _weights)
+
 func set_weights(weights: Vector3) -> void:
 	super.set_weights(weights)
+	update_live_gains()
 	var now: float = _next_mix_time()
 	for layer: int in range(players.size()):
 		if weights[layer] <= 0.0 or not _needs_restore[layer]:

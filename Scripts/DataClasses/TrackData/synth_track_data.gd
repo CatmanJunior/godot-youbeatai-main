@@ -5,7 +5,7 @@ extends TrackData
 ## Holds voice-over recordings and note sequence in addition to the base track properties.
 
 ## The note sequence derived from voice analysis. Null if no recording processed yet.
-## Sequence extends Node so we store its notes as a serializable array instead.
+## Only the notes are serialized. The lookup table is rebuilt after loading.
 @export var sequence_notes: Array[SequenceNote] = []
 
 var sequence: Sequence = null
@@ -25,8 +25,6 @@ func rebuild_sequence() -> void:
 
 ## Set a new sequence and keep the serializable notes array in sync.
 func set_sequence(new_sequence: Sequence) -> void:
-	if is_instance_valid(sequence) and sequence != new_sequence:
-		sequence.free()
 	sequence = new_sequence
 	if new_sequence:
 		sequence_notes = new_sequence.notes.duplicate_deep()

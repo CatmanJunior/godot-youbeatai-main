@@ -34,11 +34,8 @@ var distortion: AudioEffectDistortion
 var highpass: AudioEffectHighPassFilter
 var lowpass: AudioEffectLowPassFilter
 
-@export var colorlights: Node
-@export var klappy_light2D: PointLight2D
-@export var klappy_light: OmniLight3D
-@export var klappy_energy: ProgressBar
-@export var face_light: SpotLight3D
+@export var robot: RobotQuality
+@export var klappy_light2D: PadGlow
 
 var unlocked: bool = false
 var flicker_done: bool = false
@@ -47,22 +44,21 @@ var is_dragging: bool = false
 
 var colors_string: Array[String] = ["green", "red", "blue", "yellow", "green", "red", "blue", "yellow"]
 
-@export var colormapje: Node3D
+var _show_colors: bool = false
 
 func _ready() -> void:
 	EventBus.energy_points_changed.connect(on_klappy_energy)
 	_setup_audio_effects()
 	
 	unlocked = false
-	klappy_light.visible = true
-	colormapje.visible = false
+	_sync_lamp()
 
 func _on_gui_input(event: InputEvent) -> void:
 	if not unlocked:
 		return
 
-	colorlights.visible = true
-	colormapje.visible = true
+	_show_colors = true
+	_sync_lamp()
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		is_dragging = event.is_pressed()
@@ -157,7 +153,7 @@ func _set_audio_effects_enabled(enabled: bool) -> void:
 		_reset_all_pad_effects()
 
 func _apply_pad_position(raw_position: Vector2) -> void:
-	colorlights.visible = false
+	_show_colors = false
 	var pad_position: Vector2 = _get_clamped_pad_position(raw_position)
 	var pad_percent: Vector2 = _get_pad_percent(pad_position)
 
@@ -198,14 +194,13 @@ func _get_pad_light_color(pad_percent: Vector2) -> Color:
 	return color
 
 func _set_light_color(color: Color) -> void:
-	face_light.light_color = color
 	klappy_light2D.color = color
-	klappy_light.light_color = color
+	_sync_lamp()
 	$cursor/Trail.default_color = color
 
 func _set_light_nodes_visible(should_show: bool) -> void:
 	klappy_light2D.visible = should_show
-	klappy_light.visible = should_show
+	_sync_lamp()
 
 func _update_axis_effects(pad_percent: Vector2) -> void:
 	var x_edge_amount: float = clamp(abs(pad_percent.x - FILTER_CENTER) * 2.0, 0.0, 1.0)
@@ -259,12 +254,16 @@ func _reset_all_pad_effects() -> void:
 
 func _reset_pad() -> void:
 	$cursor.position = CURSOR_RESET_POSITION
-	colormapje.visible = true
+	_show_colors = true
 	_set_light_nodes_visible(false)
 
 func _set_klappy_light_energy(value: float) -> void:
-	klappy_light.light_energy = value / 50.0
 	klappy_light2D.energy = value / 50.0
+	_sync_lamp()
+
+func _sync_lamp() -> void:
+	if robot:
+		robot.update_lamp(klappy_light2D.color, klappy_light2D.energy, klappy_light2D.visible, _show_colors)
 
 func on_klappy_energy(value: float) -> void:
 	_set_klappy_light_energy(value)
@@ -283,5 +282,5 @@ func _light_flicker() -> void:
 		
 		await get_tree().create_timer(LIGHT_FLICKER_INTERVAL).timeout
 		
-	colormapje.visible = true
+	_show_colors = true
 	_set_light_color(Color.WHITE)	

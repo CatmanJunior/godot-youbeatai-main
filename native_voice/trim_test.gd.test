@@ -1,0 +1,64 @@
+extends Node
+const H = preload("res://Scripts/Helpers/audio_helpers.gd")
+
+func _ready():
+	await get_tree().create_timer(1.0).timeout
+	if not ClassDB.class_has_method(&"RhythmVoiceCore", &"first_sound_frame"):
+		push_error("Missing native scan")
+		get_tree().quit(1)
+		return
+	for wide in [false,true]:
+		for stereo in [false,true]:
+			var channels := 2 if stereo else 1
+			var width := 2 if wide else 1
+			var stride := channels * width
+			var wav := AudioStreamWAV.new()
+			wav.stereo = stereo
+			wav.format = AudioStreamWAV.FORMAT_16_BITS if wide else AudioStreamWAV.FORMAT_8_BITS
+			wav.mix_rate = 48000
+			for position in [-1,0,3,7]:
+				var data := PackedByteArray()
+				data.resize(8 * stride)
+				data.fill(0 if wide else 128)
+				if position >= 0:
+					var offset: int = position * stride + stride - width
+					if wide:
+						data.encode_s16(offset,-32768)
+					else:
+						data[offset] = 0
+				wav.data = data
+				for threshold in [0.01,1.0]:
+					var expected := H._scan_silence(data,wav.format,channels,width,threshold)
+					var actual := H.trim_audio_stream(wav,threshold)
+					var cut := expected * stride if expected < 8 else 0
+					if actual.data != data.slice(cut) or actual.mix_rate != 48000 or actual.stereo != stereo or actual.format != wav.format:
+						push_error("Trim mismatch")
+						get_tree().quit(1)
+						return
+	for ms in [50,500,2000]:
+		var data := PackedByteArray()
+		data.resize(ms * 48 * 4)
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.stereo = true
+		wav.mix_rate = 48000
+		wav.data = data
+		var script_times := []
+		var native_times := []
+		for i in 7:
+			var start := Time.get_ticks_usec()
+			var index := H._scan_silence(data,wav.format,2,2,0.01)
+			var mid := Time.get_ticks_usec()
+			var result := H.trim_audio_stream(wav)
+			var end := Time.get_ticks_usec()
+			if result != wav or index != ms * 48:
+				get_tree().quit(1)
+				return
+			script_times.append(mid - start)
+			native_times.append(end - mid)
+		script_times.sort()
+		native_times.sort()
+		print("TRIM ms=",ms," GDScript us=",script_times[3]," Native us=",native_times[3])
+	print("Trim comparison passed")
+	if not OS.has_feature("web"):
+		get_tree().quit()

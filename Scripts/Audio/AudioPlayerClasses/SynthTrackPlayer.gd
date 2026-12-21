@@ -15,6 +15,7 @@ var note_player: NotePlayer:
 var BUS_SUFFIXES: Array[String] = ["Alt", "NotePlayer", "Recording"]
 
 var BUS_PREFIX: String = "Synth"
+var _queued_notes: Dictionary[int, SequenceNote] = {}
 
 func _get_bus_suffixes() -> Array[String]:
 	return BUS_SUFFIXES
@@ -25,6 +26,8 @@ func _get_bus_prefix() -> String:
 func _ready() -> void:
 	super._ready()
 	EventBus.sequence_ready.connect(_on_sequence_ready)
+	EventBus.beat_upcoming.connect(_schedule_note)
+	EventBus.beat_schedule_cleared.connect(_clear_notes)
 	EventBus.transport_resynchronised.connect(_on_transport_resynchronised)
 
 # --- Public API ---
@@ -65,8 +68,7 @@ func _on_soundbank_loaded(bank: SoundBank) -> void:
 
 func _on_section_switched(_new) -> void:
 	# Clear stale scheduled notes when switching sections
-	if note_player:
-		note_player.note_off_all(0)
+	_clear_notes()
 	
 	# Reload the new section's recorded stream into the audio players
 	if track_data.recorded_audio_stream:
@@ -84,10 +86,26 @@ func _on_section_switched(_new) -> void:
 	set_weights(track_data.weights)
 	set_volume_db(track_data.master_volume)
 
+func _clear_notes() -> void:
+	_queued_notes.clear()
+	if note_player:
+		note_player.cancel_scheduled_notes()
+
+func _schedule_note(beat: int, delay: float) -> void:
+	var data := track_data as SynthTrackData
+	if not _has_recording or not data or not data.sequence or not note_player.has_method(&"clear_events"):
+		return
+	var note: SequenceNote = data.sequence.get_note_at_beat(beat)
+	if note and note.note >= 0:
+		_queued_notes[beat] = note
+		note_player.play_note(note, delay)
+
 func _on_beat_triggered(beat: int) -> void:
 	if not _has_recording:
 		return
-	if note_player:
+	if beat == 0:
+		_queued_notes.clear()
+	if not _queued_notes.erase(beat) and note_player:
 		play_note(beat)
 	if beat == 0:
 		for i in [SynthLayer.ALT, SynthLayer.REC]:
@@ -122,8 +140,8 @@ func stop() -> void:
 	# Also stop all currently playing notes immediately
 	if GameState.restarting:
 		note_player.stop()
-	elif note_player:
-		note_player.note_off_all(0)
+	else:
+		_clear_notes()
 		
 # -- Voice Processing ---
 func _on_sequence_ready(sequence: Sequence, p_track_data: TrackData) -> void:
@@ -133,6 +151,8 @@ func _on_sequence_ready(sequence: Sequence, p_track_data: TrackData) -> void:
 		return
 	var data: SynthTrackData = p_track_data as SynthTrackData
 	if sequence and data:
+		if data == track_data:
+			_clear_notes()
 		data.set_sequence(_combine_consecutive_notes(sequence))
 		if data.recording_data:
 			data.recording_data.state = RecordingData.State.RECORDING_DONE

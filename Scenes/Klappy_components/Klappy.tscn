@@ -34,15 +34,12 @@ rounded = true
 script = ExtResource("10_epbar")
 metadata/_edit_use_anchors_ = true
 
-[node name="KlappyLightPad" parent="." unique_id=1352817312 node_paths=PackedStringArray("klappy_light", "klappy_energy", "face_light", "colormapje") instance=ExtResource("9_rcijy")]
+[node name="KlappyLightPad" parent="." unique_id=1352817312 node_paths=PackedStringArray("robot") instance=ExtResource("9_rcijy")]
 offset_left = -106.5
 offset_top = -187.5
 offset_right = 114.5
 offset_bottom = 12.5
-klappy_light = NodePath("../Robot/SubViewportContainer/SubViewport/Klappy/model/Klappylight")
-klappy_energy = NodePath("../EnergyProgressBar")
-face_light = NodePath("../Robot/SubViewportContainer/SubViewport/Klappy/SpotLight3D")
-colormapje = NodePath("../Robot/SubViewportContainer/SubViewport/Klappy/model/Colors")
+robot = NodePath("../Robot")
 
 [node name="Robot" parent="." unique_id=509510474 instance=ExtResource("7_x2nhf")]
 position = Vector2(12, 1)
@@ -50,5 +47,3 @@ metadata/_edit_group_ = true
 metadata/_edit_lock_ = true
 
 [editable path="Robot"]
-[editable path="Robot/SubViewportContainer/SubViewport/Klappy"]
-[editable path="Robot/SubViewportContainer/SubViewport/Klappy/model"]

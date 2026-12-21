@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "rhythm_voice_init"
+compatibility_minimum = "4.6"
+reloadable = true
+
+[libraries]
+linux.x86_64 = "res://native_voice/bin/librhythm_voice.so"
+windows.x86_64 = "res://native_voice/bin/rhythm_voice.dll"
+macos = "res://native_voice/bin/librhythm_voice.dylib"
+web.threads.wasm32 = "res://native_voice/bin/rhythm_voice.threads.wasm"
+web.nothreads.wasm32 = "res://native_voice/bin/rhythm_voice.single.wasm"

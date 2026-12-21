@@ -118,9 +118,9 @@ var _total_duration: float = 8.0
 
 var _sample_buffer: VoiceSampleBuffer = VoiceSampleBuffer.new()
 var _analysis_buffer: PackedFloat32Array:
-	get: return _sample_buffer.analysis_buffer
+	get: return _native.audio() if _native else _sample_buffer.analysis_buffer
 var _analysis_total_samples: int:
-	get: return _sample_buffer.total_samples
+	get: return _native.sample_count() if _native else _sample_buffer.total_samples
 
 ## Max lag for NSDF (derived from MIN_FREQ).
 var _max_lag: int = 0
@@ -155,7 +155,30 @@ var _note_builder: VoiceNoteBuilder = VoiceNoteBuilder.new()
 # ── Public API ───────────────────────────────────────────────────────────────
 
 ## Initialize the analyzer for a new recording session.
+var _native: Variant
+
+func _init() -> void:
+	if not FeatureFlags.native_voice_enabled:
+		return
+	if not ClassDB.class_exists(&"RhythmVoiceCore") or not ClassDB.class_has_method(&"RhythmVoiceCore", &"sample_count"):
+		return
+	_native = ClassDB.instantiate(&"RhythmVoiceCore")
+	_pitch_detector.native_kernel = weakref(_native)
+	_native.attach(self, _sample_buffer, _pitch_detector, _frame_processor, _note_builder)
+
+func _empty_sequence() -> Sequence:
+	return Sequence.new([])
+
+func _summary(context, rate, ratio, beats, duration, hops) -> void:
+	VoiceAnalyzerDiagnostics.print_summary(summary_diagnostics_enabled, context,
+		rate, ANALYSIS_RATE, ratio, beats, duration, _analysis_total_samples,
+		hops, _frame_results, _note_builder.candidate_count(),
+		_note_builder.sequence_notes(), _note_builder.scale_note_count())
+
 func start(source_sample_rate: float, beats_per_section: int, beat_duration: float) -> void:
+	if _native:
+		_native.start(source_sample_rate, beats_per_section, beat_duration)
+		return
 	_source_rate = source_sample_rate
 	_downsample_ratio = _source_rate / ANALYSIS_RATE
 	_beats_per_section = beats_per_section
@@ -190,6 +213,8 @@ func start(source_sample_rate: float, beats_per_section: int, beat_duration: flo
 ## with finalize() processing whatever remains in one go.
 ## Returns the number of new hops processed this call.
 func push_samples(samples: PackedFloat32Array, max_hops: int = -1, budget_usec: int = 0) -> int:
+	if _native:
+		return _native.push_samples(samples, max_hops, budget_usec)
 	if not _active:
 		return 0
 
@@ -204,6 +229,8 @@ func push_samples(samples: PackedFloat32Array, max_hops: int = -1, budget_usec: 
 ## Use this after recording stops to spread queued NSDF work over frames.
 ## Returns the number of hops processed this call.
 func process_pending_hops(max_hops: int = -1, budget_usec: int = 0) -> int:
+	if _native:
+		return _native.process_pending_hops(max_hops, budget_usec)
 	if not _active:
 		return 0
 
@@ -234,18 +261,24 @@ func process_pending_hops(max_hops: int = -1, budget_usec: int = 0) -> int:
 
 ## Returns true while at least one full analysis frame can still be processed.
 func has_pending_hops() -> bool:
+	if _native:
+		return _native.has_pending_hops()
 	var hop_start: int = _hops_processed * HOP_SIZE
 	return hop_start + FRAME_SIZE <= _sample_buffer.total_samples
 
 
 ## Time covered by completed hops, relative to the trimmed recording.
 func get_processed_recording_time() -> float:
+	if _native:
+		return _native.get_processed_recording_time()
 	return maxf(0.0, float(_hops_processed * HOP_SIZE) / ANALYSIS_RATE - recording_delay_seconds)
 
 
 ## Finalize analysis and return the Sequence. Call after recording stops.
 ## Performs final smoothing, segmentation, and beat quantization.
 func finalize() -> Sequence:
+	if _native:
+		return _native.finalize()
 	if not _active:
 		return Sequence.new([])
 	_active = false
@@ -261,6 +294,9 @@ func finalize() -> Sequence:
 ## Begin frame-spread finalization. Call process_finalize_step() each frame
 ## until it returns true, then read get_staged_sequence().
 func begin_staged_finalize() -> void:
+	if _native:
+		_native.begin_staged_finalize()
+		return
 	if not _active:
 		_staged_sequence = Sequence.new([])
 		_finalize_stage = FinalizeStage.DONE
@@ -271,6 +307,8 @@ func begin_staged_finalize() -> void:
 
 ## Advance finalization by one bounded step. Returns true when complete.
 func process_finalize_step(max_hops: int = -1, budget_usec: int = 2000) -> bool:
+	if _native:
+		return _native.process_finalize_step(max_hops, budget_usec)
 	match _finalize_stage:
 		FinalizeStage.IDLE:
 			begin_staged_finalize()
@@ -299,6 +337,8 @@ func process_finalize_step(max_hops: int = -1, budget_usec: int = 2000) -> bool:
 
 ## Return the Sequence produced by staged finalization, or an empty one if not ready.
 func get_staged_sequence() -> Sequence:
+	if _native:
+		return _native.get_staged_sequence()
 	if _staged_sequence == null:
 		return Sequence.new([])
 	return _staged_sequence
@@ -306,6 +346,8 @@ func get_staged_sequence() -> Sequence:
 
 ## Returns true while staged finalization is in progress.
 func is_staged_finalizing() -> bool:
+	if _native:
+		return _native.is_staged_finalizing()
 	return _finalize_stage != FinalizeStage.IDLE and _finalize_stage != FinalizeStage.DONE
 
 
@@ -347,7 +389,6 @@ func _print_summary_diagnostics(context: String) -> void:
 
 ## Returns true if the analyzer is currently active (between start/finalize).
 func is_active() -> bool:
+	if _native:
+		return _native.is_active()
 	return _active
-
-
-

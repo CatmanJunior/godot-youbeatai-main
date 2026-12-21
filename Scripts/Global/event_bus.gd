@@ -51,6 +51,12 @@ signal swing_changed(new_swing: float)
 signal beat_triggered(beat: int)
 ## Emitted on every beat tick before beat_triggered
 signal pre_beat_triggered(beat: int)
+## Only for audio engines supporting timed events. UI stays on beat_triggered.
+signal beat_upcoming(beat: int, seconds_until: float)
+signal beat_schedule_cleared()
+## Audio was already scheduled across a brief render stall in this section.
+## Count the intervening steps without replaying them on the main thread.
+signal scheduled_steps_elapsed(count: int)
 ## Emitted when a song-mode chord is played.
 signal chord_played()
 ## Emitted to request seeking the beat clock to a specific beat.

@@ -184,9 +184,10 @@ func _resolve_section_indexes():
 		sections[i].index = i
 		sections[i].sync_track_indexes()
 
-func switch_section_ui(section_index: int):
-	EventBus.beat_seek_requested.emit(0)
+func switch_section_ui(section_index: int) -> void:
+	# Install the new streams and gains before seeking and scheduling step zero.
 	switch_section(section_index)
+	EventBus.beat_seek_requested.emit(0)
 
 ##Switch to a different section
 func switch_section(section_index: int):

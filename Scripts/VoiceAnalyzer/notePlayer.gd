@@ -69,7 +69,13 @@ func _process_midi_input(event: InputEventMIDI):
 	elif event.message == MIDI_MESSAGE_NOTE_OFF or (event.message == MIDI_MESSAGE_NOTE_ON and event.velocity == 0):
 		channel_note_off(0, event.channel, event.pitch)
 
-func play_note(sequence_note: SequenceNote) -> void:
+func cancel_scheduled_notes() -> void:
+	# Flush future note-ons before stopping held notes, including on seek.
+	if has_method(&"clear_events"):
+		call(&"clear_events")
+	note_off_all(0)
+
+func play_note(sequence_note: SequenceNote, delay: float = 0.0) -> void:
 	# print("Playing note: %d with velocity %f for duration %f" % [sequence_note.note, sequence_note.velocity, sequence_note.duration])
 	if sequence_note.note < 0:
 		return
@@ -80,7 +86,7 @@ func play_note(sequence_note: SequenceNote) -> void:
 	if sustain_combined and sequence_note.duration > 1:
 		hold = float(sequence_note.duration) * SongState.beat_duration
 
-	var t = get_time()
+	var t: float = get_time() + delay
 	channel_note_on(t, 0, sequence_note.note, sequence_note.velocity)
 	channel_note_off(t + hold, 0, sequence_note.note)
 

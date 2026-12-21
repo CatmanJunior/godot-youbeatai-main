@@ -6,65 +6,90 @@ const SETTINGS_PATH: String = "user://performance.cfg"
 const WINDOW_SECONDS: float = 3.0
 const MAX_SAMPLES: int = 360
 const SLOW_FRAME_MS: float = 25.0
+const FAST_FRAME_MS: float = 19.0
+const RECOVERY_WINDOWS: int = 4
+const SLOW_WINDOWS: int = 2
 
 var diagnostics_enabled: bool = false
 var _frames: PackedFloat64Array = PackedFloat64Array()
 var _metrics: Dictionary[StringName, PackedFloat64Array] = {}
 var _elapsed: float = 0.0
 var _slow_windows: int = 0
+var _fast_windows: int = 0
+var _under_pressure: bool = false
+var _downgraded: bool = false
+var _preference_pending: bool = false
 var _sampling_paused: bool = false
 var _focused: bool = true
 var _ignore_until_usec: int = 0
 var _last_frame_usec: int = 0
 
 func _ready() -> void:
-	diagnostics_enabled = OS.get_cmdline_user_args().has("--performance-diagnostics")
+	diagnostics_enabled = OS.has_feature("performance_diagnostics") or OS.get_cmdline_user_args().has("--performance-diagnostics")
 	EventBus.performance_mode_requested.connect(_on_mode_requested)
 	EventBus.performance_sample.connect(_on_sample)
 	EventBus.performance_sampling_paused.connect(_on_sampling_paused)
 	get_tree().scene_changed.connect(_on_scene_changed)
 	_load_preference()
-	_set_quality(GameState.performance_mode == Mode.LIGHTWEIGHT)
+	_apply_preference()
 	_on_scene_changed()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_focused = false
+		_reset_window()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_focused = true
 		_reset_window()
 
+func _busy() -> bool:
+	return GameState.is_recording or GameState.is_processing_recording or GameState.is_exporting
+
+func _apply_preference() -> void:
+	_set_quality(GameState.performance_mode == Mode.LIGHTWEIGHT or (
+		GameState.performance_mode == Mode.AUTO and OS.has_feature("web")))
+
 func _process(_delta: float) -> void:
 	if not FeatureFlags.performance_adjuster_enabled:
-		_slow_windows = 0
 		_set_quality(false)
 		if not diagnostics_enabled:
 			return
-	elif not GameState.is_recording and not GameState.is_processing_recording and not GameState.is_exporting:
-		var lightweight: bool = GameState.performance_mode == Mode.LIGHTWEIGHT or (GameState.performance_mode == Mode.AUTO and _slow_windows >= 2)
-		_set_quality(lightweight)
+	if _preference_pending and not _busy():
+		_preference_pending = false
+		_apply_preference()
 	var now: int = Time.get_ticks_usec()
 	var frame_ms: float = float(now - _last_frame_usec) / 1000.0
 	_last_frame_usec = now
-	if not _focused or _sampling_paused or now < _ignore_until_usec or frame_ms > 250.0:
-		_reset_window()
+	if not record_frame(frame_ms, now):
 		return
-	record_frame(frame_ms)
+	if _busy() or not FeatureFlags.performance_adjuster_enabled:
+		return
+	if GameState.performance_mode != Mode.AUTO:
+		_apply_preference()
+	elif _slow_windows >= SLOW_WINDOWS:
+		_downgraded = true
+		_set_quality(true)
+	elif _fast_windows >= RECOVERY_WINDOWS and not _downgraded and not GameState.playing:
+		# Loading a 3D model while playing would cause a hitch at the downbeat.
+		_set_quality(false)
 
-func record_frame(frame_ms: float) -> void:
+func record_frame(frame_ms: float, now: int = Time.get_ticks_usec()) -> bool:
+	if not _focused or _sampling_paused or now < _ignore_until_usec:
+		return false
+	# Long focused frames count, but a single suspension cannot fill a window.
+	frame_ms = minf(frame_ms, 500.0)
 	_frames.append(frame_ms)
 	if _frames.size() > MAX_SAMPLES:
 		_frames.remove_at(0)
 	_elapsed += frame_ms / 1000.0
 	if _elapsed < WINDOW_SECONDS:
-		return
+		return true
 	var stats: Dictionary = summarize(_frames)
 	if GameState.performance_mode == Mode.AUTO and FeatureFlags.performance_adjuster_enabled:
-		# Latch until a scene change or explicit mode change to prevent flapping.
-		if float(stats.p95) > SLOW_FRAME_MS:
-			_slow_windows += 1
-		elif not GameState.lightweight_graphics:
-			_slow_windows = 0
+		var slow: bool = float(stats.p95) > SLOW_FRAME_MS or _under_pressure
+		_slow_windows = _slow_windows + 1 if slow else 0
+		_fast_windows = _fast_windows + 1 if not slow and float(stats.p95) < FAST_FRAME_MS else 0
+	_under_pressure = false
 	if diagnostics_enabled:
 		var report: Dictionary = {"frame_ms": stats, "lightweight": GameState.lightweight_graphics}
 		for metric: StringName in _metrics:
@@ -91,6 +116,7 @@ func record_frame(frame_ms: float) -> void:
 	_metrics.clear()
 	_frames.clear()
 	_elapsed = 0.0
+	return true
 
 static func summarize(samples: PackedFloat64Array) -> Dictionary:
 	var sorted: PackedFloat64Array = samples.duplicate()
@@ -105,6 +131,8 @@ static func summarize(samples: PackedFloat64Array) -> Dictionary:
 	}
 
 func _on_sample(metric: StringName, value: float) -> void:
+	if _focused and not _sampling_paused and value > 0.0 and metric in [&"skipped_steps", &"skipped_visual_steps", &"capture_dropped_frames"]:
+		_under_pressure = true
 	if not diagnostics_enabled:
 		return
 	var samples: PackedFloat64Array = _metrics.get(metric, PackedFloat64Array())
@@ -117,8 +145,11 @@ func _on_mode_requested(mode: int) -> void:
 		push_error("PerformanceManager: invalid quality mode.")
 		return
 	GameState.performance_mode = mode
-	_slow_windows = 0
+	_downgraded = false
 	_reset_window()
+	_preference_pending = _busy()
+	if not _preference_pending:
+		_apply_preference()
 	var config := ConfigFile.new()
 	config.set_value("graphics", "mode", mode)
 	var error: Error = config.save(SETTINGS_PATH)
@@ -141,14 +172,13 @@ func _load_preference() -> void:
 	GameState.performance_mode = mode
 
 func _set_quality(lightweight: bool) -> void:
-	lightweight = lightweight and FeatureFlags.performance_adjuster_enabled
+	lightweight = OS.has_feature("sprite_only") or (lightweight and FeatureFlags.performance_adjuster_enabled)
 	if GameState.lightweight_graphics == lightweight:
 		return
 	GameState.lightweight_graphics = lightweight
 	EventBus.performance_quality_changed.emit(lightweight)
 
 func _on_scene_changed() -> void:
-	_slow_windows = 0
 	_ignore_until_usec = Time.get_ticks_usec() + 3000000
 	_reset_window()
 
@@ -158,6 +188,10 @@ func _on_sampling_paused(paused: bool) -> void:
 	_reset_window()
 
 func _reset_window() -> void:
+	_last_frame_usec = Time.get_ticks_usec()
+	_fast_windows = 0
+	_slow_windows = 0
+	_under_pressure = false
 	_frames.clear()
 	_metrics.clear()
 	_elapsed = 0.0

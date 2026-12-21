@@ -1,6 +1,7 @@
 class_name VoicePitchDetector
 extends RefCounted
 
+var native_kernel: WeakRef
 var _analysis_rate: float = 11025.0
 var min_lag: int = 0
 var max_lag: int = 0
@@ -39,10 +40,13 @@ func prepare_nsdf(frame: PackedFloat32Array, length: int) -> void:
 func write_nsdf_lag(frame: PackedFloat32Array, length: int, tau: int) -> void:
 	var limit: int = length - tau
 	var acf: float = 0.0
-	var j: int = 0
-	while j < limit:
-		acf += frame[j] * frame[j + tau]
-		j += 1
+	if native_kernel:
+		acf = native_kernel.get_ref().call("correlation", frame, length, tau)
+	else:
+		var j: int = 0
+		while j < limit:
+			acf += frame[j] * frame[j + tau]
+			j += 1
 	var magnitude: float = _prefix_sq[limit] + _prefix_sq[length] - _prefix_sq[tau]
 	_nsdf_buffer[tau] = 2.0 * acf / magnitude if magnitude > 0.0 else 0.0
 

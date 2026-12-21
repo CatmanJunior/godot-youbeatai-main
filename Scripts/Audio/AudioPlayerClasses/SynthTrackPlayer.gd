@@ -32,6 +32,17 @@ func _ready() -> void:
 
 # --- Public API ---
 func apply_note_player_settings(new_settings: NotePlayerSettings) -> void:
+	# Reusing a live SoundFontPlayer across font loads can bypass max_voices
+	# even while the property still reads 4. Bind the font before _ready.
+	if note_player.is_node_ready():
+		_clear_notes()
+		if note_player.soundfont != new_settings.soundfont:
+			var old := note_player
+			old.stop()
+			remove_child(old)
+			old.queue_free()
+			players[SynthLayer.NOTE] = _create_layer_player(sub_bus_names[SynthLayer.NOTE], new_settings)
+			return
 	note_player.apply_settings(new_settings)
 
 func setup(index: int, parent_bus: String, settings: NotePlayerSettings = null, pan: float = 0.0) -> void:
@@ -177,9 +188,15 @@ func _combine_consecutive_notes(sequence: Sequence) -> Sequence:
 
 ## Override to create NotePlayer for the NOTE layer
 func _make_player(bus: String) -> AudioStreamPlayer:
+	return _create_layer_player(bus, null)
+
+func _create_layer_player(bus: String, settings: NotePlayerSettings) -> AudioStreamPlayer:
 	var new_player: AudioStreamPlayer
 	if bus.contains(BUS_SUFFIXES[SynthLayer.NOTE]):
-		new_player = NotePlayer.new()
+		var synth := NotePlayer.new()
+		if settings:
+			synth.apply_settings(settings)
+		new_player = synth
 	else:
 		new_player = AudioStreamPlayer.new()
 	new_player.name = bus

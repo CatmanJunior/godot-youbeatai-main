@@ -14,7 +14,8 @@ var min_velocity: float = 0.0
 var sustain_combined: bool = false
 
 func apply_settings(settings: NotePlayerSettings) -> void:
-	soundfont = settings.soundfont
+	if soundfont != settings.soundfont:
+		soundfont = settings.soundfont
 	notes = settings.notes
 	base_note = settings.base_note
 	allow_key_input = settings.allow_key_input

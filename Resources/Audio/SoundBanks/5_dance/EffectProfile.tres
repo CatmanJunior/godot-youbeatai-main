@@ -5,5 +5,4 @@
 [resource]
 script = ExtResource("1_jer2q")
 pitch_shift = 1.06
-reverb = 0.4
-metadata/_custom_type_script = "uid://b1ymetkpj7tbs"
+reverb = 0.35

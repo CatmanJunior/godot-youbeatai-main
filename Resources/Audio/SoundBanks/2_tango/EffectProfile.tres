@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1_51lmy")
 pitch_shift = 1.06
-reverb = 0.4
+reverb = 0.3

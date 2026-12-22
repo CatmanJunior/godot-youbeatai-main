@@ -6,5 +6,5 @@
 script = ExtResource("1_xq3gh")
 phaser = 3.0
 delay = 125.0
-reverb = 0.4
+reverb = 0.3
 chorus = true

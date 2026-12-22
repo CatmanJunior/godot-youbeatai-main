@@ -25,6 +25,8 @@ var _ignore_until_usec: int = 0
 var _last_frame_usec: int = 0
 
 func _ready() -> void:
+	if not FeatureFlags.freeze_probe.is_empty():
+		_start_freeze_probe()
 	diagnostics_enabled = OS.has_feature("performance_diagnostics") or OS.get_cmdline_user_args().has("--performance-diagnostics")
 	EventBus.performance_mode_requested.connect(_on_mode_requested)
 	EventBus.performance_sample.connect(_on_sample)
@@ -195,3 +197,22 @@ func _reset_window() -> void:
 	_frames.clear()
 	_metrics.clear()
 	_elapsed = 0.0
+
+func _start_freeze_probe() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 5)
+	layer.add_child(label)
+	var timer := Timer.new()
+	timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	timer.timeout.connect(func() -> void:
+		label.text = "%s  %ds  %d fps  frame %d  %d objects" % [
+			FeatureFlags.freeze_probe, Time.get_ticks_msec() / 1000.0, Engine.get_frames_per_second(),
+			Engine.get_process_frames(), Performance.get_monitor(Performance.OBJECT_COUNT)]
+	)
+	add_child(timer)
+	timer.start(1.0)

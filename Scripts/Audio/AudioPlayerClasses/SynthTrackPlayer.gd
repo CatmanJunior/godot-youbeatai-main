@@ -206,7 +206,13 @@ func _create_layer_player(bus: String, settings: NotePlayerSettings) -> AudioStr
 	
 	return new_player
 
+func _apply_stereo_pan(pan: float) -> void:
+	if FeatureFlags.synth_effects_enabled:
+		super._apply_stereo_pan(pan)
+
 func apply_effect_profile(effect_profile: EffectProfile) -> void:
+	if not FeatureFlags.synth_effects_enabled:
+		return
 	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SynthLayer.ALT]), effect_profile)
 	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SynthLayer.NOTE]), effect_profile)
 

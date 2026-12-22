@@ -56,6 +56,7 @@ beeldkwaliteit**. A manually added `sprite_only` tag still forces 2D.
 
 | Export option | Default | When checked | When unchecked | Feature tag |
 | --- | --- | --- | --- | --- |
+| Synth effecten | On | Applies stereo panning and sound bank effects to synth tracks. | Skips all synth bus effects, including pitch shift and reverb. Sample, song and shared buses are unchanged. | `no_synth_effects` |
 | Native drums | On | Mixes drum hits in the C++ audio callback using the audio clock. | Triggers drum hits from GDScript on the beat. | `no_native_drums` |
 | Noten vooruit plannen met native drums | On | Queues synth notes and chords ahead of the beat while the native drum clock is active. | Triggers notes and chords on the beat. | `no_note_lookahead` |
 | Stemanalyse tijdens opname | On | Processes pitch in small batches while recording, then finishes any remaining work after stopping. | Waits until recording stops to analyze pitch. | `no_live_analysis` |
@@ -162,3 +163,29 @@ branch supplies no Linux SoundFont library. The Web game runs the project's
 original SoundFont WebAssembly plugin. The temporary importer and test scenes
 are excluded from the low-spec Web export. The Windows DLL was cross-compiled
 and still needs a Windows runtime test.
+
+### Comparing intermittent Web freezes
+
+Serve the same Web export over HTTPS with the normal cross-origin isolation headers.
+Open the game HTML directly on the same Chromebook, one tab at a time.
+
+- `ritme_robot.html?rr_probe=preset` keeps the exported feature settings.
+- `ritme_robot.html?rr_probe=script` uses GDScript for drums, voice analysis and audio helpers. Drum-dependent synth scheduling also falls back. SoundFont, Web threads and the loaded extension binaries remain unchanged.
+
+Repeat the same steps and microphone permissions in each run. The top left shows
+the mode, elapsed seconds, FPS, frame number and object count once per second.
+If input stops responding, note whether the counter keeps moving and whether
+sound continues. Reload without the query to remove the overlay.
+
+### Web recording worker capacity
+
+Keep the low-spec Web preset at six Emscripten workers with two Godot pool
+threads. In Chrome with the 1.19.11(J).1 export, startup used four workers
+and the microphone recorder requested another one. Four preallocated workers
+produced a thread pool exhaustion warning on the first take. Six leaves one
+spare during capture. Recheck this after engine or thread setting changes.
+
+For a smoke test, open Pro, start a song, select a synth track, and record
+three takes. Check for a completed analysis after each take and for any
+thread pool exhaustion warning. Leave the editor idle for several minutes,
+then verify that track selection and playback still respond.

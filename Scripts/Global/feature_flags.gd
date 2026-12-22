@@ -13,6 +13,7 @@ const OPTIONS: Dictionary[String, String] = {
 	SPRITE_ONLY: "sprite_only",
 	"ritme_robot/automatische_beeldkwaliteit": "no_auto_quality",
 	"ritme_robot/foutmeldingen_bij_opname": "no_recording_errors",
+	"ritme_robot/synth_effecten": "no_synth_effects",
 	"ritme_robot/native_drums": "no_native_drums",
 	"ritme_robot/noten_vooruit_plannen_met_native_drums": "no_note_lookahead",
 	"ritme_robot/native_stemanalyse": "no_native_voice",
@@ -28,8 +29,23 @@ var single_trim_enabled: bool = not OS.has_feature("no_single_trim")
 var sprite_only_enabled: bool = EDITOR_SPRITE_ONLY if OS.has_feature("editor") else OS.has_feature("sprite_only")
 var performance_adjuster_enabled: bool = EDITOR_AUTO_QUALITY if OS.has_feature("editor") else not OS.has_feature("no_auto_quality")
 var recording_error_messages_enabled: bool = not OS.has_feature("no_recording_errors")
+var synth_effects_enabled: bool = not OS.has_feature("no_synth_effects")
 var native_drums_enabled: bool = not OS.has_feature("no_native_drums")
 var note_lookahead_enabled: bool = not OS.has_feature("no_note_lookahead")
 var native_voice_enabled: bool = not OS.has_feature("no_native_voice")
 var native_audio_enabled: bool = not OS.has_feature("no_native_audio")
 var waveform_cache_enabled: bool = not OS.has_feature("no_waveform_cache")
+
+# Opt-in Web freeze diagnostics. Keep the export preset as the control.
+var freeze_probe: String = ""
+
+func _init() -> void:
+	if not OS.has_feature("web"):
+		return
+	var mode: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('rr_probe')")
+	if mode == "preset" or mode == "script":
+		freeze_probe = mode
+		if mode == "script":
+			native_drums_enabled = false
+			native_voice_enabled = false
+			native_audio_enabled = false

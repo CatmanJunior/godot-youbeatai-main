@@ -64,7 +64,7 @@ func _apply_phaser(bus_effect: AudioEffectPhaser, value: float) -> void:
 
 func _apply_delay(bus_effect: AudioEffectDelay, value: float) -> void:
 	bus_effect.tap1_delay_ms = value
-	bus_effect.tap2_delay_ms = value * 2
+	bus_effect.tap2_active = false
 
 func _apply_reverb(bus_effect: AudioEffectReverb, value: float) -> void:
 	bus_effect.room_size = value

@@ -11,6 +11,7 @@ func _ready():
 	super._ready()
 	add_to_group("performance_track_streams")
 	base_note = Note.new()
+	base_note.id = -12
 	gain = -2
 
 	EventBus.beat_triggered.connect(on_beat)
@@ -80,15 +81,15 @@ func _play_beat_chord(beat: int) -> bool:
 func play_chord_object(chord: Chord, duration: float):
 	match chord.type:
 		Chord.ChordType.MAJOR:
-			on_chord_major(chord.base_note, duration)		
+			on_chord_major(chord.base_note + base_note.id, duration)		
 		Chord.ChordType.MINOR:
-			on_chord_minor(chord.base_note, duration)
+			on_chord_minor(chord.base_note + base_note.id, duration)
 		Chord.ChordType.SEVEN:
-			on_chord_7(chord.base_note, duration)
+			on_chord_7(chord.base_note + base_note.id, duration)
 		Chord.ChordType.MAJOR7:
-			on_chord_major_7(chord.base_note, duration)
+			on_chord_major_7(chord.base_note + base_note.id, duration)
 		Chord.ChordType.MINOR7:
-			on_chord_minor_7(chord.base_note, duration)
+			on_chord_minor_7(chord.base_note + base_note.id, duration)
 
 
 func play_chord(intervals, duration = 0.5) -> void:

@@ -15,7 +15,6 @@ const RESET_ID := 101
 const WET_NOTES_ID := 102
 const ALT_MIX_ID := 103
 const TRANSPOSE_ID := 104
-const VOICE_PITCH_ID := 105
 
 var _debug_menu: MenuButton
 
@@ -61,13 +60,12 @@ func _add_synth_debug_menu() -> MenuButton:
 	popup.add_check_item("Alt met synthnoten", WET_NOTES_ID)
 	popup.add_check_item("Alt als effectregelaar", ALT_MIX_ID)
 	popup.add_check_item("Noten transponeren", TRANSPOSE_ID)
-	popup.add_check_item("Pitch shift op stem", VOICE_PITCH_ID)
 	popup.add_separator()
 	for key in EffectProfile.EffectType:
 		popup.add_check_item(String(key).capitalize(), EffectProfile.EffectType[key])
 	popup.add_check_item("Stereo panning", PAN_ID)
 	popup.add_separator()
-	popup.add_item("Exportinstellingen herstellen", RESET_ID)
+	popup.add_item("Standaardinstellingen herstellen", RESET_ID)
 	popup.id_pressed.connect(_on_synth_option.bind(popup))
 	_sync_synth_checks(popup)
 	return menu
@@ -78,8 +76,6 @@ func _on_synth_option(id: int, popup: PopupMenu) -> void:
 			FeatureFlags.reset_synth_effects()
 		ALT_MIX_ID:
 			FeatureFlags.synth_alt_mix_enabled = not FeatureFlags.synth_alt_mix_enabled
-		VOICE_PITCH_ID:
-			FeatureFlags.synth_voice_pitch_enabled = not FeatureFlags.synth_voice_pitch_enabled
 		TRANSPOSE_ID:
 			FeatureFlags.synth_transpose_enabled = not FeatureFlags.synth_transpose_enabled
 		WET_NOTES_ID:
@@ -94,7 +90,6 @@ func _sync_synth_checks(popup: PopupMenu) -> void:
 	popup.set_item_checked(popup.get_item_index(WET_NOTES_ID), FeatureFlags.synth_wet_notes_enabled)
 	popup.set_item_checked(popup.get_item_index(ALT_MIX_ID), FeatureFlags.synth_alt_mix_enabled)
 	popup.set_item_checked(popup.get_item_index(TRANSPOSE_ID), FeatureFlags.synth_transpose_enabled)
-	popup.set_item_checked(popup.get_item_index(VOICE_PITCH_ID), FeatureFlags.synth_voice_pitch_enabled)
 	for id in FeatureFlags.synth_effects:
 		popup.set_item_checked(popup.get_item_index(id), FeatureFlags.synth_effects[id])
 	popup.set_item_checked(popup.get_item_index(PAN_ID), FeatureFlags.synth_panning_enabled)

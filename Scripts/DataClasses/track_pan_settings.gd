@@ -2,10 +2,10 @@ class_name TrackPanSettings
 extends Resource
 
 @export_group("Sample Track Pan")
-@export var sample_track_pans: Array[float] = [-0.75, -0.25, 0.25, 0.75]
+@export var sample_track_pans: Array[float] = [-0.375, -0.125, 0.125, 0.375]
 
 @export_group("Synth Track Pan")
-@export var synth_track_pans: Array[float] = [-1.0, 1.0]
+@export var synth_track_pans: Array[float] = [-0.5, 0.5]
 
 @export_group("Song Track Pan")
 @export var song_track_pan: float = 0.0

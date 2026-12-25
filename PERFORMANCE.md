@@ -29,7 +29,7 @@ together with the game data. Deploy them as one version.
 
 ## Feature switches
 
-Open **Project → Export**, select a preset and expand **Ritme Robot** or **Synth Effecten** under
+Open **Project → Export**, select a preset and expand **Ritme Robot** under
 **Options**. Each preset saves its own choices. The defaults below apply to
 new presets and ordinary editor play. **Web (Low Specs)** overrides the
 default for **Alleen 2D Klappy**.
@@ -39,68 +39,26 @@ The [export plugin](addons/ritme_export/export_options.gd) adds the listed
 from its default. For example, clearing **Native drums** adds
 `no_native_drums`. Checking **Prestaties loggen** adds `performance_diagnostics`.
 
-### Synth Effecten
+### Synth and Song Mode defaults
 
-The export checkboxes and **Debug · Synth** overrides also apply to Song Mode.
-Song Mode uses the first synth profile in the sound bank. Mix corresponds to
-Alt, Chord to NotePlayer and VoiceOver to Recording.
+All builds use the same audio settings. Alt plays the processed voice, the
+note or chord layer uses the sound bank profile, and Recording or VoiceOver
+plays the original voice. Distortion, phaser, chorus, delay, reverb and
+track panning are available. The sound bank sets each effect's strength.
 
-| Alt met synthnoten | Alt als effectregelaar | Song Mode behavior |
-| --- | --- | --- |
-| Off | Off | Mix plays processed voice, Chord plays processed chords and VoiceOver plays dry voice. |
-| On | Off | Mix plays processed chords, Chord plays dry chords and VoiceOver plays dry voice. |
-| Off | On | Alt adjusts voice effects on VoiceOver. Chords keep their bank effects. |
-| On | On | Alt adjusts chord effects on Chord. VoiceOver stays dry. |
+The bank's pitch ratio only transposes notes and chords to the nearest
+semitone. A ratio of 2 raises notes one octave and 0.5 lowers them one
+octave. Recorded audio always keeps its original pitch.
 
-**Noten transponeren** shifts every note of a processed chord by the same
-interval. **Pitch shift op stem** affects only the processed recording.
+Enable **Ritme Robot → Debugmenu** (`synth_debug_menu`) or use editor play.
+Open **Credits** and press **D** to show the session controls. Leaving Credits
+hides the button. **Standaardinstellingen herstellen** restores these defaults.
 
-Enable **Alt met synthnoten** (`synth_wet_notes`, off by default) to blend
-processed notes on Alt, dry notes on NotePlayer and the original voice on
-Recording. Both note players use the same instrument and sequence. Only Alt
-uses the six layer effects below. Stereo panning stays on the track root.
-With this option off, Alt plays the processed voice and NotePlayer plays
-processed notes.
-
-**Alt als effectregelaar** (`synth_alt_mix`, off by default) leaves Alt silent.
-The Alt corner adds its gain to Recording, or to NotePlayer when **Alt met
-synthnoten** is checked. Its share of that combined gain controls effect
-strength from bypass to the full bank profile. Reverb, chorus and delay
-scale their wet levels. Phaser, distortion and pitch shift vary their
-parameters. This is a single processing path, without a parallel dry signal.
-Saved pad coordinates are unchanged.
-
-**Noten transponeren** (`synth_transpose`, off by default) replaces audio pitch
-shift on processed sequence notes with the nearest semitone offset from the
-bank pitch ratio. A ratio of 2 raises notes one octave and 0.5 lowers them
-one octave. Changes apply to new notes and leave saved sequences intact.
-
-For transposed notes with the voice at its original pitch, keep **Pitch Shift**
-on, enable **Noten transponeren** and clear **Pitch shift op stem**
-(`no_synth_voice_pitch`, checkbox on by default). Other voice effects remain
-available. Clearing **Pitch Shift** disables both audio shifting and transposition.
-
-Enable **Debugmenu** for an export or use editor play. Open **Credits**
-and press **D** to show or hide **Debug · Synth**. Leaving Credits hides
-the button again. The option defaults to off in exports. The export tag is
-`synth_debug_menu`. Checks override the preset for the current session, including
-effects disabled at export. Choose **Exportinstellingen herstellen** to reset
-all effect and routing settings. The chosen routing applies when
-you start or load a song from the main menu. Restarting also resets it.
-
-Each effect checkbox defaults to on. Clearing it omits that effect from synth tracks and the song track.
-The sound bank still controls the amount of each enabled layer effect.
-Sample tracks and shared buses are unchanged.
-
-| Export option | Default synth buses | Feature tag when unchecked |
-| --- | --- | --- |
-| Pitch shift | Alt and NotePlayer | `no_synth_pitch_shift` |
-| Distortion | Alt and NotePlayer | `no_synth_distortion` |
-| Phaser | Alt and NotePlayer | `no_synth_phaser` |
-| Chorus | Alt and NotePlayer | `no_synth_chorus` |
-| Delay | Alt and NotePlayer | `no_synth_delay` |
-| Reverb | Alt and NotePlayer | `no_synth_reverb` |
-| Stereo panning | Track root | `no_synth_stereo_panning` |
+- **Alt met synthnoten** starts off. Enable it to put processed notes or
+  chords on Alt and keep the original note or chord layer dry.
+- **Alt als effectregelaar** starts off. Enable it to adjust effect strength
+  on the selected source without playing it twice.
+- **Noten transponeren** starts on. Clearing it plays the original notes.
 
 ### Graphics and feedback
 

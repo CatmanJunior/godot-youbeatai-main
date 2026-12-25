@@ -1,6 +1,7 @@
 class_name EffectProfile
 extends Resource
 
+## Sound bank ratio for note and chord transposition only.
 @export var pitch_shift: float
 @export var distortion_db: float
 @export var phaser: float
@@ -10,7 +11,6 @@ extends Resource
 
 
 enum EffectType {
-	PITCH_SHIFT,
 	DISTORTION,
 	PHASER,
 	CHORUS,
@@ -28,7 +28,6 @@ func apply_effects(bus_index: int, enabled_effects: Dictionary = {}) -> void:
 	for effect_index: int in range(AudioServer.get_bus_effect_count(bus_index) - 1, -1, -1):
 		AudioServer.remove_bus_effect(bus_index, effect_index)
 	var effect_values: Dictionary = {
-		EffectType.PITCH_SHIFT: [AudioEffectPitchShift, _apply_pitch_shift, func(): return pitch_shift],
 		EffectType.DISTORTION: [AudioEffectDistortion, _apply_distortion, func(): return distortion_db],
 		EffectType.PHASER: [AudioEffectPhaser, _apply_phaser, func(): return phaser],
 		EffectType.CHORUS: [AudioEffectChorus, _apply_chorus, func(): return 1 if chorus else 0],
@@ -64,9 +63,7 @@ func set_mix(bus: int, amount: float) -> void:
 		if not AudioServer.is_bus_effect_enabled(bus, index):
 			continue
 		var effect := AudioServer.get_bus_effect(bus, index)
-		if effect is AudioEffectPitchShift:
-			effect.pitch_scale = pow(pitch_shift, amount)
-		elif effect is AudioEffectDistortion:
+		if effect is AudioEffectDistortion:
 			effect.pre_gain = distortion_db * amount
 		elif effect is AudioEffectPhaser:
 			effect.depth = amount
@@ -82,9 +79,6 @@ func _add_effect_bus(effect: AudioEffect, bus_index: int, effect_index: int, val
 
 func _apply_chorus(_bus_effect: AudioEffectChorus, _enabled: bool) -> void:
 	pass
-
-func _apply_pitch_shift(bus_effect: AudioEffectPitchShift, value: float) -> void:
-	bus_effect.pitch_scale = value if value > 0 else 1.0
 
 func _apply_distortion(bus_effect: AudioEffectDistortion, value: float) -> void:
 	bus_effect.pre_gain = value

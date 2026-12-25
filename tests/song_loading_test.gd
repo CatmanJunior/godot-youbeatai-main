@@ -13,8 +13,8 @@ func _ready() -> void:
 	if "--wet-notes" in OS.get_cmdline_user_args():
 		FeatureFlags.synth_wet_notes_enabled = true
 	FeatureFlags.synth_alt_mix_enabled = "--alt-mix" in OS.get_cmdline_user_args()
-	FeatureFlags.synth_transpose_enabled = "--transpose" in OS.get_cmdline_user_args()
-	FeatureFlags.synth_voice_pitch_enabled = "--no-voice-pitch" not in OS.get_cmdline_user_args()
+	if "--no-transpose" in OS.get_cmdline_user_args():
+		FeatureFlags.synth_transpose_enabled = false
 	_run.call_deferred()
 
 
@@ -104,9 +104,9 @@ func _run() -> void:
 	var bus_index := _wet_bus()
 	for i in AudioServer.get_bus_effect_count(bus_index):
 		var fx := AudioServer.get_bus_effect(bus_index, i)
-		if fx is AudioEffectPitchShift or fx is AudioEffectReverb:
-			_check(not AudioServer.is_bus_effect_enabled(bus_index, i), "Disable old pitch and reverb")
-	_check(AudioServer.get_bus_effect_count(bus_index) == _wet_count(), "Replacing profile keeps one chain")
+		if fx is AudioEffectReverb:
+			_check(not AudioServer.is_bus_effect_enabled(bus_index, i), "Disable old reverb")
+	_check(AudioServer.get_bus_effect_count(bus_index) == EffectProfile.EffectType.size(), "Replacing profile keeps one chain")
 
 	var failures_reported: Array[String] = []
 	EventBus.song_file_failed.connect(func(message: String) -> void: failures_reported.append(message))
@@ -136,11 +136,6 @@ func _wet_bus() -> int:
 	if FeatureFlags.synth_alt_mix_enabled:
 		return AudioServer.get_bus_index("Synth4_NotePlayer" if FeatureFlags.synth_wet_notes_enabled else "Synth4_Recording")
 	return AudioServer.get_bus_index("Synth4_Alt")
-
-func _wet_count() -> int:
-	if FeatureFlags.synth_wet_notes_enabled:
-		return 5 if FeatureFlags.synth_transpose_enabled else 6
-	return 6 if FeatureFlags.synth_voice_pitch_enabled else 5
 
 func _check_song_routing(song: SongTrackPlayer) -> void:
 	var wet_notes := FeatureFlags.synth_wet_notes_enabled
@@ -192,7 +187,7 @@ func _check_synth_playback() -> void:
 		synth.set_weights((dry + Vector3.RIGHT) * 0.5)
 		_check(is_equal_approx(AudioServer.get_bus_volume_linear(_wet_bus()), 1.0), "Alt preserves source gain")
 		_check(not AudioServer.is_bus_bypassing_effects(_wet_bus()), "Wet enables FX")
-		var reverb := AudioServer.get_bus_effect(_wet_bus(), _wet_count() - 1) as AudioEffectReverb
+		var reverb := AudioServer.get_bus_effect(_wet_bus(), EffectProfile.EffectType.size() - 1) as AudioEffectReverb
 		_check(is_equal_approx(reverb.wet, 0.25), "Half wet reverb")
 		synth.set_weights(Vector3.RIGHT)
 		_check(is_equal_approx(reverb.wet, 0.5), "Full wet reverb")
@@ -207,9 +202,9 @@ func _check_synth_playback() -> void:
 		_check(synth._note_offset(layer) == (1 if scaled else 4), "Transpose synth from bank ratio")
 		if wet:
 			_check(synth._note_offset(SynthTrackPlayer.SynthLayer.NOTE) == 0, "Dry notes stay at original pitch")
-	if not FeatureFlags.synth_voice_pitch_enabled and not FeatureFlags.synth_wet_notes_enabled:
-		for i in AudioServer.get_bus_effect_count(_wet_bus()):
-			_check(not (AudioServer.get_bus_effect(_wet_bus(), i) is AudioEffectPitchShift), "No pitch shift on voice")
+	for idx in AudioServer.bus_count:
+		for i in AudioServer.get_bus_effect_count(idx):
+			_check(not (AudioServer.get_bus_effect(idx, i) is AudioEffectPitchShift), "No audio pitch shift on " + AudioServer.get_bus_name(idx))
 	synth._on_beat_triggered(2)
 	var chord_peak := -200.0
 	var wet_peak := -200.0
@@ -306,23 +301,16 @@ func _check_loaded_song(expected: SongData) -> void:
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(audio.song_track_player.bus_name)), -6.0), "Restore song volume")
 	for bus_name: String in ["Synth4_Alt", "Synth4_NotePlayer", "Synth5_Alt", "Synth5_NotePlayer"]:
 		var bus_index: int = AudioServer.get_bus_index(bus_name)
-		var chain_size := 6
+		var chain_size := EffectProfile.EffectType.size()
 		if bus_name.ends_with("_Alt"):
-			chain_size = 0 if FeatureFlags.synth_alt_mix_enabled else _wet_count()
+			chain_size = 0 if FeatureFlags.synth_alt_mix_enabled else EffectProfile.EffectType.size()
 		elif bus_name.ends_with("_NotePlayer"):
-			chain_size = 5 if FeatureFlags.synth_transpose_enabled else 6
 			if FeatureFlags.synth_wet_notes_enabled and not FeatureFlags.synth_alt_mix_enabled:
 				chain_size = 0
 		_check(AudioServer.get_bus_effect_count(bus_index) == chain_size, "Effect routing on %s" % bus_name)
 	var effect_bus := _wet_bus()
-	var reverb := AudioServer.get_bus_effect(effect_bus, _wet_count() - 1) as AudioEffectReverb
+	var reverb := AudioServer.get_bus_effect(effect_bus, EffectProfile.EffectType.size() - 1) as AudioEffectReverb
 	_check(is_equal_approx(reverb.room_size, 0.65), "Restore reverb value")
-	if _wet_count() == 6:
-		var pitch := AudioServer.get_bus_effect(effect_bus, 0) as AudioEffectPitchShift
-		var amount := 1.0
-		if FeatureFlags.synth_alt_mix_enabled:
-			amount = 1.0 / 3.0 if FeatureFlags.synth_wet_notes_enabled else 0.125
-		_check(is_equal_approx(pitch.pitch_scale, pow(1.25, amount)), "Restore pitch value")
 	var profile := EffectProfile.new()
 	profile.pitch_shift = 0.5
 	_check(profile.semitone_offset(1.0) == -12, "Octave down")

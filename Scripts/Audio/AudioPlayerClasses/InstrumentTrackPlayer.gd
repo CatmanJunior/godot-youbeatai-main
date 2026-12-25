@@ -59,7 +59,7 @@ func _transpose_layer(layer: int) -> bool:
 	)
 
 func _note_offset(layer: int) -> int:
-	if not _profile or not _transpose_layer(layer) or not FeatureFlags.synth_effects[EffectProfile.EffectType.PITCH_SHIFT]:
+	if not _profile or not _transpose_layer(layer):
 		return 0
 	var amount := _wet_amount if layer == _wet_layer else 1.0
 	return _profile.semitone_offset(amount)
@@ -77,8 +77,4 @@ func _set_bus_effect(layer: SynthLayer, effect_profile: EffectProfile) -> void:
 	if bus_idx == -1:
 		push_error("Bus '%s' not found for applying effect profile." % sub_bus_names[layer])
 		return
-	var effects := FeatureFlags.synth_effects.duplicate()
-	var skip_voice_pitch := layer in _recording_layers and not FeatureFlags.synth_voice_pitch_enabled
-	if skip_voice_pitch or _transpose_layer(layer):
-		effects[EffectProfile.EffectType.PITCH_SHIFT] = false
-	effect_profile.apply_effects(bus_idx, effects)
+	effect_profile.apply_effects(bus_idx, FeatureFlags.synth_effects)

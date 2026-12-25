@@ -17,9 +17,11 @@ const ALT_MIX_ID := 103
 const TRANSPOSE_ID := 104
 const VOICE_PITCH_ID := 105
 
+var _debug_menu: MenuButton
+
 func _ready():
 	if FeatureFlags.synth_debug_menu_enabled:
-		_add_synth_debug_menu()
+		_debug_menu = _add_synth_debug_menu()
 	load_project_button.pressed.connect(EventBus.load_song_requested.emit)
 	tutorial_button.pressed.connect(_on_tutorial_button_pressed)
 	pro_button.pressed.connect(_on_pro_button_pressed)
@@ -34,15 +36,23 @@ func _ready():
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	)
 
-func _add_synth_debug_menu() -> void:
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not _debug_menu or not credits_panel.is_visible_in_tree():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_D:
+		_debug_menu.visible = not _debug_menu.visible
+		get_viewport().set_input_as_handled()
+
+func _add_synth_debug_menu() -> MenuButton:
 	var menu := MenuButton.new()
 	menu.name = "SynthDebugMenu"
 	menu.text = "Debug · Synth ▾"
-	menu.position = Vector2(16, 16)
+	menu.position = Vector2(1074, 16)
+	menu.hide()
 	menu.custom_minimum_size = Vector2(190, 44)
 	menu.flat = false
 	menu.add_theme_font_size_override("font_size", 18)
-	add_child(menu)
+	credits_panel.add_child(menu)
 
 	var popup := menu.get_popup()
 	popup.hide_on_checkable_item_selection = false
@@ -60,6 +70,7 @@ func _add_synth_debug_menu() -> void:
 	popup.add_item("Exportinstellingen herstellen", RESET_ID)
 	popup.id_pressed.connect(_on_synth_option.bind(popup))
 	_sync_synth_checks(popup)
+	return menu
 
 func _on_synth_option(id: int, popup: PopupMenu) -> void:
 	match id:
@@ -105,4 +116,7 @@ func _on_credits_button_pressed():
 	credits_panel.visible = true
 
 func _on_back_button_pressed():
+	if _debug_menu:
+		_debug_menu.get_popup().hide()
+		_debug_menu.hide()
 	credits_panel.visible = false

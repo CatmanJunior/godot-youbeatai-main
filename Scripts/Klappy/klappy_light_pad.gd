@@ -44,6 +44,7 @@ var is_dragging: bool = false
 
 var colors_string: Array[String] = ["green", "red", "blue", "yellow", "green", "red", "blue", "yellow"]
 
+var _pad_used: bool = false
 var _show_colors: bool = false
 
 func _ready() -> void:
@@ -153,6 +154,7 @@ func _set_audio_effects_enabled(enabled: bool) -> void:
 		_reset_all_pad_effects()
 
 func _apply_pad_position(raw_position: Vector2) -> void:
+	_pad_used = true
 	_show_colors = false
 	var pad_position: Vector2 = _get_clamped_pad_position(raw_position)
 	var pad_percent: Vector2 = _get_pad_percent(pad_position)
@@ -255,7 +257,7 @@ func _reset_all_pad_effects() -> void:
 func _reset_pad() -> void:
 	$cursor.position = CURSOR_RESET_POSITION
 	_show_colors = true
-	_set_light_nodes_visible(false)
+	_set_light_color(LIGHT_BASE_COLOR)
 
 func _set_klappy_light_energy(value: float) -> void:
 	klappy_light2D.energy = value / 50.0
@@ -278,9 +280,12 @@ func on_klappy_energy(value: float) -> void:
 	
 func _light_flicker() -> void:
 	for color_name: String in colors_string:
+		if _pad_used:
+			return
 		_set_light_color(Color(color_name))
 		
 		await get_tree().create_timer(LIGHT_FLICKER_INTERVAL).timeout
 		
-	_show_colors = true
-	_set_light_color(Color.WHITE)	
+	if not _pad_used:
+		_show_colors = true
+		_set_light_color(LIGHT_BASE_COLOR)

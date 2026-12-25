@@ -80,8 +80,9 @@ on, enable **Noten transponeren** and clear **Pitch shift op stem**
 (`no_synth_voice_pitch`, checkbox on by default). Other voice effects remain
 available. Clearing **Pitch Shift** disables both audio shifting and transposition.
 
-Enable **Debugmenu** to show **Debug · Synth** in the main menu. It is off
-by default in exports and visible during editor play. The export tag is
+Enable **Debugmenu** for an export or use editor play. Open **Credits**
+and press **D** to show or hide **Debug · Synth**. Leaving Credits hides
+the button again. The option defaults to off in exports. The export tag is
 `synth_debug_menu`. Checks override the preset for the current session, including
 effects disabled at export. Choose **Exportinstellingen herstellen** to reset
 all effect and routing settings. The chosen routing applies when

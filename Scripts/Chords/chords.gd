@@ -2,6 +2,10 @@ extends NotePlayer
 class_name Chords
 
 
+var note_offset: Callable
+var wet_player: NotePlayer
+var _wet_offset: Callable
+
 var song_cursor = 0
 var settings: ChordPlayerSettings
 var _queued: Dictionary[int, bool] = {}
@@ -26,6 +30,8 @@ func _exit_tree():
 func _on_all_players_stop() -> void:
 	_queued.clear()
 	cancel_scheduled_notes()
+	if wet_player:
+		wet_player.cancel_scheduled_notes()
 
 func set_settings(_settings: ChordPlayerSettings, _bus: StringName) -> void:
 	settings = _settings
@@ -38,6 +44,18 @@ func set_settings(_settings: ChordPlayerSettings, _bus: StringName) -> void:
 	soundfont = soundbank.chord_progressions.soundFont
 	instrument = soundbank.chord_progressions.instrument
 	bus = _bus
+
+# One scheduler drives both layers so each chord emits only one gameplay event.
+func add_wet_layer(wet_bus: StringName, offset: Callable) -> void:
+	_wet_offset = offset
+	wet_player = NotePlayer.new()
+	wet_player.soundfont = soundfont
+	wet_player.instrument = instrument
+	wet_player.gain = -2
+	wet_player.bus = wet_bus
+	wet_player.add_to_group("performance_track_streams")
+	add_child(wet_player)
+	wet_player.set_process_input(false)
 
 func _schedule_chord(beat: int, delay: float) -> void:
 	if not has_method(&"clear_events"):
@@ -93,12 +111,18 @@ func play_chord_object(chord: Chord, duration: float):
 
 
 func play_chord(intervals, duration = 0.5) -> void:
-	var t: float = get_time() + _lead_seconds - 0.005
-	for i in range(intervals.size()):
-		channel_note_on(t, 0, base_note.id + intervals[i], 0.5)
-		channel_note_off(t + duration, 0, base_note.id + intervals[i])
+	_play_intervals(self, intervals, duration, note_offset.call() if note_offset.is_valid() else 0)
+	if wet_player:
+		_play_intervals(wet_player, intervals, duration, _wet_offset.call())
 	if not intervals.is_empty() and _lead_seconds == 0.0:
 		EventBus.chord_played.emit()
+
+func _play_intervals(player: NotePlayer, intervals: Array, duration: float, shift: int) -> void:
+	var t: float = player.get_time() + _lead_seconds - 0.005
+	for interval in intervals:
+		var pitch := clampi(base_note.id + interval + shift, 0, 127)
+		player.channel_note_on(t, 0, pitch, 0.5)
+		player.channel_note_off(t + duration, 0, pitch)
 
 func on_chord_major(offset = 0, duration=0.5) -> void:
 	play_chord([0 + offset, 4 + offset, 7 + offset], duration)

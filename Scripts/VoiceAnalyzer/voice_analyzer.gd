@@ -305,6 +305,20 @@ func begin_staged_finalize() -> void:
 	_finalize_stage = FinalizeStage.PENDING_HOPS
 
 
+## Run pending pitch work once per frame. When caught up, use the rest of
+## the same budget for segmentation, quantization and sequence construction.
+func finalize_until(deadline_usec: int, max_hops: int = -1) -> bool:
+	for stage in range(4):
+		var remaining := deadline_usec - Time.get_ticks_usec()
+		if remaining <= 0:
+			break
+		if process_finalize_step(max_hops, remaining):
+			return true
+		if has_pending_hops():
+			break
+	return false
+
+
 ## Advance finalization by one bounded step. Returns true when complete.
 func process_finalize_step(max_hops: int = -1, budget_usec: int = 2000) -> bool:
 	if _native:

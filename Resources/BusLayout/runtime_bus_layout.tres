@@ -1,5 +1,9 @@
 [gd_resource type="AudioBusLayout" format=3 uid="uid://cc7g4ekfye5tq"]
 
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
+resource_name = "Master Limiter"
+ceiling_db = -1.0
+
 [sub_resource type="AudioEffectPhaser" id="AudioEffectPhaser_4l2b1"]
 resource_name = "Phaser"
 
@@ -27,10 +31,6 @@ resource_name = "Record"
 [sub_resource type="AudioEffectSpectrumAnalyzer" id="AudioEffectSpectrumAnalyzer_se50o"]
 resource_name = "SpectrumAnalyzer"
 fft_size = 0
-
-[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
-resource_name = "Master Limiter"
-ceiling_db = -1.0
 
 [resource]
 bus/0/volume_db = -6.5788474

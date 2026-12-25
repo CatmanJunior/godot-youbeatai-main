@@ -9,6 +9,12 @@ var _failures: int = 0
 
 
 func _ready() -> void:
+	# Append -- --wet-notes to exercise the alternate export routing.
+	if "--wet-notes" in OS.get_cmdline_user_args():
+		FeatureFlags.synth_wet_notes_enabled = true
+	FeatureFlags.synth_alt_mix_enabled = "--alt-mix" in OS.get_cmdline_user_args()
+	FeatureFlags.synth_transpose_enabled = "--transpose" in OS.get_cmdline_user_args()
+	FeatureFlags.synth_voice_pitch_enabled = "--no-voice-pitch" not in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -95,10 +101,12 @@ func _run() -> void:
 		_check(audio.song_track_player.players[layer].stream == null, "Clear previous song recording")
 	var ring: BeatRingUI = current_scene.get_node("UserInterface/BeatRing")
 	_check(ring._beat_buttons[0].size() == 8, "Rebuild shorter beat grid")
-	var bus_index: int = AudioServer.get_bus_index("Synth4_Alt")
-	_check(not AudioServer.is_bus_effect_enabled(bus_index, EffectProfile.EffectType.PITCH_SHIFT), "Disable old pitch effect")
-	_check(not AudioServer.is_bus_effect_enabled(bus_index, EffectProfile.EffectType.REVERB), "Disable old reverb effect")
-	_check(AudioServer.get_bus_effect_count(bus_index) == 6, "Replacing profile keeps one chain")
+	var bus_index := _wet_bus()
+	for i in AudioServer.get_bus_effect_count(bus_index):
+		var fx := AudioServer.get_bus_effect(bus_index, i)
+		if fx is AudioEffectPitchShift or fx is AudioEffectReverb:
+			_check(not AudioServer.is_bus_effect_enabled(bus_index, i), "Disable old pitch and reverb")
+	_check(AudioServer.get_bus_effect_count(bus_index) == _wet_count(), "Replacing profile keeps one chain")
 
 	var failures_reported: Array[String] = []
 	EventBus.song_file_failed.connect(func(message: String) -> void: failures_reported.append(message))
@@ -124,16 +132,101 @@ func _run() -> void:
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
+func _wet_bus() -> int:
+	if FeatureFlags.synth_alt_mix_enabled:
+		return AudioServer.get_bus_index("Synth4_NotePlayer" if FeatureFlags.synth_wet_notes_enabled else "Synth4_Recording")
+	return AudioServer.get_bus_index("Synth4_Alt")
+
+func _wet_count() -> int:
+	if FeatureFlags.synth_wet_notes_enabled:
+		return 5 if FeatureFlags.synth_transpose_enabled else 6
+	return 6 if FeatureFlags.synth_voice_pitch_enabled else 5
+
+func _check_song_routing(song: SongTrackPlayer) -> void:
+	var wet_notes := FeatureFlags.synth_wet_notes_enabled
+	var single := FeatureFlags.synth_alt_mix_enabled
+	var voice := SongState.song_track.recorded_audio_stream
+	_check(song.players[SongTrackPlayer.SongLayer.VOICE_OVER].stream == voice, "Restore song voice")
+	var mix_stream := song.players[SongTrackPlayer.SongLayer.MIX].stream
+	_check(mix_stream == (null if single or wet_notes else voice), "Only duplicate song voice in voice-layer mode")
+	_check((song.chords.wet_player != null) == (wet_notes and not single), "Only duplicate chords in wet-layer mode")
+	var matching_buses := {"Mix": "Alt", "Chord": "NotePlayer", "VoiceOver": "Recording"}
+	for suffix in matching_buses:
+		var song_bus := AudioServer.get_bus_index("Song6_" + suffix)
+		var synth_bus := AudioServer.get_bus_index("Synth4_" + matching_buses[suffix])
+		var count := AudioServer.get_bus_effect_count(song_bus)
+		_check(count == AudioServer.get_bus_effect_count(synth_bus), "Matching FX count on " + suffix)
+		for index in count:
+			var fx := AudioServer.get_bus_effect(song_bus, index)
+			_check(fx.get_class() == AudioServer.get_bus_effect(synth_bus, index).get_class(), "Matching FX on " + suffix)
+	var shift := 4 if FeatureFlags.synth_transpose_enabled else 0
+	if wet_notes and not single:
+		_check(song.chords._wet_offset.call() == shift, "Transpose processed chords")
+		shift = 0
+	if single:
+		var target := AudioServer.get_bus_index("Song6_Chord" if wet_notes else "Song6_VoiceOver")
+		song.set_weights(Vector3.UP if wet_notes else Vector3.BACK)
+		_check(AudioServer.is_bus_bypassing_effects(target), "Dry song corner bypasses effects")
+		if wet_notes:
+			_check(song.chords.note_offset.call() == 0, "Dry song corner restores pitch")
+		song.set_weights(Vector3.RIGHT)
+		_check(not AudioServer.is_bus_bypassing_effects(target), "Alt restores song effects")
+	_check(song.chords.note_offset.call() == shift, "Song chord transposition")
+	song.set_weights(SONG_WEIGHTS)
+
 func _check_synth_playback() -> void:
 	var audio: AudioPlayerManager = get_tree().current_scene.get_node("Managers/AudioManagers/AudioPlayerManager")
+	var chords := audio.song_track_player.chords
+	chords.play_chord([60, 64, 67], 0.2)
 	var synth := audio.track_players[SectionData.SAMPLE_TRACKS_PER_SECTION] as SynthTrackPlayer
 	var bus: int = AudioServer.get_bus_index(synth.note_player.bus)
+	var alt := synth.players[SynthTrackPlayer.SynthLayer.ALT]
+	var wet := FeatureFlags.synth_wet_notes_enabled and not FeatureFlags.synth_alt_mix_enabled
+	_check((alt is NotePlayer) == wet, "Alt source matches routing")
+	if FeatureFlags.synth_alt_mix_enabled:
+		_check(alt.stream == null and not alt.playing, "Alt has no playback")
+		var saved := synth.track_data.weights
+		var dry := Vector3.UP if FeatureFlags.synth_wet_notes_enabled else Vector3.BACK
+		synth.set_weights(dry)
+		_check(AudioServer.is_bus_bypassing_effects(_wet_bus()), "Dry bypasses FX")
+		synth.set_weights((dry + Vector3.RIGHT) * 0.5)
+		_check(is_equal_approx(AudioServer.get_bus_volume_linear(_wet_bus()), 1.0), "Alt preserves source gain")
+		_check(not AudioServer.is_bus_bypassing_effects(_wet_bus()), "Wet enables FX")
+		var reverb := AudioServer.get_bus_effect(_wet_bus(), _wet_count() - 1) as AudioEffectReverb
+		_check(is_equal_approx(reverb.wet, 0.25), "Half wet reverb")
+		synth.set_weights(Vector3.RIGHT)
+		_check(is_equal_approx(reverb.wet, 0.5), "Full wet reverb")
+		synth.set_weights(saved)
+	elif not wet:
+		_check(alt.stream == synth.track_data.recorded_audio_stream, "Alt uses original recording")
+	var alt_bus := AudioServer.get_bus_index(alt.bus)
+	var alt_peak := -200.0
+	if FeatureFlags.synth_transpose_enabled:
+		var layer := SynthTrackPlayer.SynthLayer.ALT if wet else SynthTrackPlayer.SynthLayer.NOTE
+		var scaled := FeatureFlags.synth_alt_mix_enabled and FeatureFlags.synth_wet_notes_enabled
+		_check(synth._note_offset(layer) == (1 if scaled else 4), "Transpose synth from bank ratio")
+		if wet:
+			_check(synth._note_offset(SynthTrackPlayer.SynthLayer.NOTE) == 0, "Dry notes stay at original pitch")
+	if not FeatureFlags.synth_voice_pitch_enabled and not FeatureFlags.synth_wet_notes_enabled:
+		for i in AudioServer.get_bus_effect_count(_wet_bus()):
+			_check(not (AudioServer.get_bus_effect(_wet_bus(), i) is AudioEffectPitchShift), "No pitch shift on voice")
 	synth._on_beat_triggered(2)
+	var chord_peak := -200.0
+	var wet_peak := -200.0
+	var chord_bus := AudioServer.get_bus_index(chords.bus)
+	var mix_bus := AudioServer.get_bus_index("Song6_Mix")
 	var peak: float = -200.0
 	var timeout: SceneTreeTimer = get_tree().create_timer(0.5)
-	while timeout.time_left > 0.0 and peak <= -90.0:
+	while timeout.time_left > 0.0 and (peak <= -90.0 or chord_peak <= -90.0 or (wet and minf(alt_peak, wet_peak) <= -90.0)):
 		await get_tree().process_frame
 		peak = maxf(peak, AudioServer.get_bus_peak_volume_left_db(bus, 0))
+		chord_peak = maxf(chord_peak, AudioServer.get_bus_peak_volume_left_db(chord_bus, 0))
+		wet_peak = maxf(wet_peak, AudioServer.get_bus_peak_volume_left_db(mix_bus, 0))
+		alt_peak = maxf(alt_peak, AudioServer.get_bus_peak_volume_left_db(alt_bus, 0))
+	_check(chord_peak > -90.0, "Song chord produces audio")
+	if wet:
+		_check(wet_peak > -90.0, "Song Mix produces processed chord audio")
+		_check(alt_peak > -90.0, "Alt produces processed notes")
 	_check(peak > -90.0, "Loaded synth produces audio")
 
 
@@ -208,18 +301,33 @@ func _check_loaded_song(expected: SongData) -> void:
 		_check(track.weights.is_equal_approx(SAMPLE_WEIGHTS), "Preserve saved mix weights")
 		_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(audio.track_players[index].bus_name)), -8.0), "Restore track volume")
 		_check(audio.track_players[index].players[2].stream == track.recorded_audio_stream, "Restore track recording")
-	for layer: int in [SongTrackPlayer.SongLayer.MIX, SongTrackPlayer.SongLayer.VOICE_OVER]:
-		_check(audio.song_track_player.players[layer].stream == SongState.song_track.recorded_audio_stream, "Restore song recording")
+	_check_song_routing(audio.song_track_player)
 	_check(SongState.song_track.weights.is_equal_approx(SONG_WEIGHTS), "Restore song mix")
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(audio.song_track_player.bus_name)), -6.0), "Restore song volume")
-	for bus_name: String in ["Synth4_Alt", "Synth4_NotePlayer", "Synth5_Alt", "Synth5_NotePlayer", "Song6_Mix", "Song6_Chord"]:
+	for bus_name: String in ["Synth4_Alt", "Synth4_NotePlayer", "Synth5_Alt", "Synth5_NotePlayer"]:
 		var bus_index: int = AudioServer.get_bus_index(bus_name)
-		_check(AudioServer.get_bus_effect_count(bus_index) == 6, "Exactly one effect chain on %s" % bus_name)
-	var effect_bus: int = AudioServer.get_bus_index("Synth4_Alt")
-	var pitch: AudioEffectPitchShift = AudioServer.get_bus_effect(effect_bus, EffectProfile.EffectType.PITCH_SHIFT) as AudioEffectPitchShift
-	var reverb: AudioEffectReverb = AudioServer.get_bus_effect(effect_bus, EffectProfile.EffectType.REVERB) as AudioEffectReverb
-	_check(is_equal_approx(pitch.pitch_scale, 1.25), "Restore pitch value")
+		var chain_size := 6
+		if bus_name.ends_with("_Alt"):
+			chain_size = 0 if FeatureFlags.synth_alt_mix_enabled else _wet_count()
+		elif bus_name.ends_with("_NotePlayer"):
+			chain_size = 5 if FeatureFlags.synth_transpose_enabled else 6
+			if FeatureFlags.synth_wet_notes_enabled and not FeatureFlags.synth_alt_mix_enabled:
+				chain_size = 0
+		_check(AudioServer.get_bus_effect_count(bus_index) == chain_size, "Effect routing on %s" % bus_name)
+	var effect_bus := _wet_bus()
+	var reverb := AudioServer.get_bus_effect(effect_bus, _wet_count() - 1) as AudioEffectReverb
 	_check(is_equal_approx(reverb.room_size, 0.65), "Restore reverb value")
+	if _wet_count() == 6:
+		var pitch := AudioServer.get_bus_effect(effect_bus, 0) as AudioEffectPitchShift
+		var amount := 1.0
+		if FeatureFlags.synth_alt_mix_enabled:
+			amount = 1.0 / 3.0 if FeatureFlags.synth_wet_notes_enabled else 0.125
+		_check(is_equal_approx(pitch.pitch_scale, pow(1.25, amount)), "Restore pitch value")
+	var profile := EffectProfile.new()
+	profile.pitch_shift = 0.5
+	_check(profile.semitone_offset(1.0) == -12, "Octave down")
+	profile.pitch_shift = 2.0
+	_check(profile.semitone_offset(1.0) == 12 and profile.semitone_offset(0.0) == 0, "Octave up and dry")
 	var ring: BeatRingUI = current_scene.get_node("UserInterface/BeatRing")
 	_check(ring._beat_buttons[0].size() == 32, "Rebuild longer beat grid")
 	_check_waveforms(true)

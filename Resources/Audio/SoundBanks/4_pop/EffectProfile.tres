@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_s7rt5")
-metadata/_custom_type_script = "uid://b1ymetkpj7tbs"
+reverb = 0.2

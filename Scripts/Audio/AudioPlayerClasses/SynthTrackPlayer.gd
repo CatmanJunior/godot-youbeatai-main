@@ -1,12 +1,6 @@
 class_name SynthTrackPlayer
-extends TrackPlayerBase
+extends "res://Scripts/Audio/AudioPlayerClasses/InstrumentTrackPlayer.gd"
 
-
-enum SynthLayer {
-	ALT = 0,
-	NOTE = 1,
-	REC = 2
-}
 
 var note_player: NotePlayer:
 	get:
@@ -36,14 +30,15 @@ func apply_note_player_settings(new_settings: NotePlayerSettings) -> void:
 	# even while the property still reads 4. Bind the font before _ready.
 	if note_player.is_node_ready():
 		_clear_notes()
-		if note_player.soundfont != new_settings.soundfont:
-			var old := note_player
-			old.stop()
-			remove_child(old)
-			old.queue_free()
-			players[SynthLayer.NOTE] = _create_layer_player(sub_bus_names[SynthLayer.NOTE], new_settings)
-			return
-	note_player.apply_settings(new_settings)
+	for layer in _note_layers:
+		var player := players[layer] as NotePlayer
+		if player.is_node_ready() and player.soundfont != new_settings.soundfont:
+			player.stop()
+			remove_child(player)
+			player.queue_free()
+			players[layer] = _create_layer_player(sub_bus_names[layer], new_settings)
+		else:
+			player.apply_settings(new_settings)
 
 func setup(index: int, parent_bus: String, settings: NotePlayerSettings = null, pan: float = 0.0) -> void:
 	super.setup(index, parent_bus, settings, pan)
@@ -59,12 +54,12 @@ func _set_recorded_stream(recording_data: RecordingData) -> void:
 	if recording_data.section_index != track_data.section_index:
 		return
 
-	for i in [SynthLayer.ALT, SynthLayer.REC]: # update all non-note player layers with the new recording
-		players[i].stream = recording_data.audio_stream # all layers share the same recording
+	for i in _recording_layers:
+		players[i].stream = recording_data.audio_stream
 	_has_recording = true
 	if GameState.use_tutorial:
 		var _w = Vector3(0.0, 0.0, 1.0)
-		set_weights(_w) # force alt layer on with full weight in tutorial to ensure player hears the recording clearly
+		set_weights(_w) # force recording layer on with full weight in tutorial to ensure player hears the recording clearly
 	else:
 		set_weights(_weights) # reapply weights now that streams are loaded
 
@@ -81,26 +76,22 @@ func _on_section_switched(_new) -> void:
 	# Clear stale scheduled notes when switching sections
 	_clear_notes()
 	
-	# Reload the new section's recorded stream into the audio players
-	if track_data.recorded_audio_stream:
-		for i in [SynthLayer.ALT, SynthLayer.REC]:
-			players[i].stream = track_data.recorded_audio_stream
-		_has_recording = true
-	else:
-		# No recording in this section — clear streams and flag
-		for i in [SynthLayer.ALT, SynthLayer.REC]:
-			players[i].stream = null
-		_has_recording = false
+	for i in _recording_layers:
+		players[i].stream = track_data.recorded_audio_stream
+	_has_recording = track_data.recorded_audio_stream != null
 
-	
 	# Always restore saved weights and master volume from track data (not the runtime cache).
 	set_weights(track_data.weights)
 	set_volume_db(track_data.master_volume)
 
 func _clear_notes() -> void:
 	_queued_notes.clear()
-	if note_player:
-		note_player.cancel_scheduled_notes()
+	for layer in _note_layers:
+		(players[layer] as NotePlayer).cancel_scheduled_notes()
+
+func _play_layers(note: SequenceNote, delay: float = 0.0) -> void:
+	for layer in _note_layers:
+		(players[layer] as NotePlayer).play_note(note, delay, _note_offset(layer))
 
 func _schedule_note(beat: int, delay: float) -> void:
 	var data := track_data as SynthTrackData
@@ -109,7 +100,7 @@ func _schedule_note(beat: int, delay: float) -> void:
 	var note: SequenceNote = data.sequence.get_note_at_beat(beat)
 	if note and note.note >= 0:
 		_queued_notes[beat] = note
-		note_player.play_note(note, delay)
+		_play_layers(note, delay)
 
 func _on_beat_triggered(beat: int) -> void:
 	if not _has_recording:
@@ -119,7 +110,7 @@ func _on_beat_triggered(beat: int) -> void:
 	if not _queued_notes.erase(beat) and note_player:
 		play_note(beat)
 	if beat == 0:
-		for i in [SynthLayer.ALT, SynthLayer.REC]:
+		for i in _recording_layers:
 			players[i].stop()
 			players[i].play() # retrigger recording layer on the downbeat to keep it in sync
 
@@ -134,8 +125,8 @@ func _on_transport_resynchronised(_steps: int, _loops: int) -> void:
 func play(offset: float = 0.0) -> void:
 	if not _has_recording:
 		return
-	for i in [SynthLayer.ALT, SynthLayer.REC]:
-		players[i].play(offset) # same frame → phase-locked across all effect layers
+	for i in _recording_layers:
+		players[i].play(offset) # same frame ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ phase-locked across all effect layers
 
 func play_note(beat: int) -> void:
 	var data: SynthTrackData = track_data
@@ -143,14 +134,15 @@ func play_note(beat: int) -> void:
 		return
 	var note: SequenceNote = data.sequence.get_note_at_beat(beat)
 	if note and note_player:
-		note_player.play_note(note)
+		_play_layers(note)
 
 func stop() -> void:
-	for i in [SynthLayer.ALT, SynthLayer.REC]: # stop all non-note player layers
+	for i in _recording_layers: # stop all non-note player layers
 		players[i].stop()
 	# Also stop all currently playing notes immediately
 	if GameState.restarting:
-		note_player.stop()
+		for layer in _note_layers:
+			players[layer].stop()
 	else:
 		_clear_notes()
 		
@@ -186,13 +178,12 @@ func _combine_consecutive_notes(sequence: Sequence) -> Sequence:
 	sequence.build_beat_map()
 	return sequence
 
-## Override to create NotePlayer for the NOTE layer
 func _make_player(bus: String) -> AudioStreamPlayer:
 	return _create_layer_player(bus, null)
 
 func _create_layer_player(bus: String, settings: NotePlayerSettings) -> AudioStreamPlayer:
 	var new_player: AudioStreamPlayer
-	if bus.contains(BUS_SUFFIXES[SynthLayer.NOTE]):
+	if sub_bus_names.find(bus) in _note_layers:
 		var synth := NotePlayer.new()
 		if settings:
 			synth.apply_settings(settings)
@@ -205,19 +196,3 @@ func _create_layer_player(bus: String, settings: NotePlayerSettings) -> AudioStr
 	add_child(new_player)
 	
 	return new_player
-
-func _apply_stereo_pan(pan: float) -> void:
-	if FeatureFlags.synth_effects_enabled:
-		super._apply_stereo_pan(pan)
-
-func apply_effect_profile(effect_profile: EffectProfile) -> void:
-	if not FeatureFlags.synth_effects_enabled:
-		return
-	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SynthLayer.ALT]), effect_profile)
-	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SynthLayer.NOTE]), effect_profile)
-
-func _set_bus_effect(bus_idx: int, effect_profile: EffectProfile):
-	if bus_idx == -1:
-		push_error("Bus '%s' not found for applying effect profile." % sub_bus_names[1])
-		return
-	effect_profile.apply_effects(bus_idx)

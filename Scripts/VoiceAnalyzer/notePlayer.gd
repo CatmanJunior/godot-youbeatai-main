@@ -80,7 +80,7 @@ func cancel_scheduled_notes() -> void:
 		channel_set_presetindex(0, 0, instrument)
 	note_off_all(0)
 
-func play_note(sequence_note: SequenceNote, delay: float = 0.0) -> void:
+func play_note(sequence_note: SequenceNote, delay: float = 0.0, semitones: int = 0) -> void:
 	# print("Playing note: %d with velocity %f for duration %f" % [sequence_note.note, sequence_note.velocity, sequence_note.duration])
 	if sequence_note.note < 0:
 		return
@@ -99,8 +99,9 @@ func play_note(sequence_note: SequenceNote, delay: float = 0.0) -> void:
 		hold = minf(gate, hold)
 
 	var t: float = get_time() + delay
-	channel_note_on(t, 0, sequence_note.note, sequence_note.velocity)
-	channel_note_off(t + hold, 0, sequence_note.note)
+	var pitch := clampi(sequence_note.note + semitones, 0, 127)
+	channel_note_on(t, 0, pitch, sequence_note.velocity)
+	channel_note_off(t + hold, 0, pitch)
 
 func play_note_raw(note: int, duration: float) -> void:
 	var t = get_time()

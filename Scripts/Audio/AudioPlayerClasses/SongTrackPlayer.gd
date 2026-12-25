@@ -1,5 +1,5 @@
 class_name SongTrackPlayer
-extends TrackPlayerBase
+extends "res://Scripts/Audio/AudioPlayerClasses/InstrumentTrackPlayer.gd"
 
 ## Audio player for the song-level track (extends TrackPlayerBase).
 ##
@@ -9,15 +9,13 @@ extends TrackPlayerBase
 ##   - Plays back the voice-over recording during song mode
 ##   - Not driven by beat_triggered (continuous playback, not per-beat)
 ##
-## Bus layout (3 sub-buses via TrackPlayerBase):
-##   SongTrack6_VoiceOver  → plays the voice-over recording
-##   SongTrack6_Chord      → plays the chord progression
-##   SongTrack6_Mix        → reserved for real-time mixed output
+## Mix carries the processed source, or stays idle when Alt controls FX.
+## Chord and VoiceOver keep their original pad positions.
 
 enum SongLayer {
-	MIX = 0,
-	CHORD = 1,
-	VOICE_OVER = 2,
+	MIX = SynthLayer.ALT,
+	CHORD = SynthLayer.NOTE,
+	VOICE_OVER = SynthLayer.REC,
 }
 
 var BUS_SUFFIXES: Array[String] = ["Mix", "Chord", "VoiceOver"]
@@ -26,7 +24,7 @@ var BUS_PREFIX: String = "Song"
 #Chord Noteplayer object
 var chords: Chords
 
-# ── TrackPlayerBase overrides ────────────────────────────────────────────────
+# â”€â”€ TrackPlayerBase overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func _get_bus_suffixes() -> Array[String]:
 	return BUS_SUFFIXES
@@ -48,18 +46,18 @@ func _ready() -> void:
 
 
 func _on_song_loaded() -> void:
-	for layer: int in [SongLayer.VOICE_OVER, SongLayer.MIX]:
+	for layer in _recording_layers:
 		players[layer].stream = track_data.recorded_audio_stream
 	_has_recording = track_data.recorded_audio_stream != null
 	set_weights(track_data.weights)
 	set_volume_db(track_data.master_volume)
 
-# ── Playback ─────────────────────────────────────────────────────────────────
+# â”€â”€ Playback â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func play(offset: float = 0.0) -> void:
 	if track_data and track_data.recorded_audio_stream:
-		players[SongLayer.VOICE_OVER].play(offset)
-		players[SongLayer.MIX].play(offset)
+		for layer in _recording_layers:
+			players[layer].play(offset)
 
 func stop() -> void:
 	for p in players:
@@ -70,19 +68,22 @@ func _set_recorded_stream(recording_data: RecordingData) -> void:
 		return
 	track_data.recorded_audio_stream = recording_data.audio_stream
 
-	players[SongLayer.VOICE_OVER].stream = recording_data.audio_stream
-	players[SongLayer.MIX].stream = recording_data.audio_stream # alt version with effects
+	for layer in _recording_layers:
+		players[layer].stream = recording_data.audio_stream
 
 	_has_recording = true
 	set_weights(_weights)
 
-# ── TrackPlayerBase overrides ────────────────────────────────────────────────
+# â”€â”€ TrackPlayerBase overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func setup(index: int, parent_bus: String, _settings : ChordPlayerSettings = null, pan: float = 0.0) -> void:
 	super.setup(index, parent_bus, _settings, pan)
 	chords = Chords.new()
 	
-	chords.set_settings(_settings, sub_bus_names[SongLayer.CHORD] )
+	chords.set_settings(_settings, sub_bus_names[SongLayer.CHORD])
+	chords.note_offset = _note_offset.bind(SongLayer.CHORD)
+	if SongLayer.MIX in _note_layers:
+		chords.add_wet_layer(sub_bus_names[SongLayer.MIX], _note_offset.bind(SongLayer.MIX))
 	add_child(chords)
 
 
@@ -124,22 +125,10 @@ func _calculate_play_offset(section_index: int) -> float:
 	var offset_in_beats = lengths.reduce( func(accum, e): return accum + e );
 	return offset_in_beats * SongState.beat_duration + SongState.beat_duration * GameState.current_beat
 
-## Song track is NOT per-section — ignore section switches for stream loading.
+## Song track is NOT per-section â€” ignore section switches for stream loading.
 ## (The voice_over lives on SongState.song_track, not on sections.)
 func _on_section_switched(_new: SectionData) -> void:
 	pass
-
-func apply_effect_profile(effect_profile: EffectProfile) -> void:
-	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SongLayer.MIX]), effect_profile,sub_bus_names[SongLayer.MIX])
-	_set_bus_effect(AudioServer.get_bus_index(sub_bus_names[SongLayer.CHORD]), effect_profile,sub_bus_names[SongLayer.CHORD])
-
-func _set_bus_effect(bus_idx: int, effect_profile: EffectProfile, bus: String):
-	if bus_idx == -1:
-		push_error("Bus '%s' not found for applying effect profile." % bus)
-		return
-	effect_profile.apply_effects(bus_idx)
-
-# ── Section add/remove handlers ──────────────────────────────────────────────
 
 func _on_section_added(_section_index: int, _tex: Texture2D) -> void:
 	# if track_data.has_recording():

@@ -29,7 +29,7 @@ together with the game data. Deploy them as one version.
 
 ## Feature switches
 
-Open **Project → Export**, select a preset and expand **Ritme Robot** under
+Open **Project → Export**, select a preset and expand **Ritme Robot** or **Synth Effecten** under
 **Options**. Each preset saves its own choices. The defaults below apply to
 new presets and ordinary editor play. **Web (Low Specs)** overrides the
 default for **Alleen 2D Klappy**.
@@ -38,6 +38,68 @@ The [export plugin](addons/ritme_export/export_options.gd) adds the listed
 [feature tag](Scripts/Global/feature_flags.gd) when you change a checkbox
 from its default. For example, clearing **Native drums** adds
 `no_native_drums`. Checking **Prestaties loggen** adds `performance_diagnostics`.
+
+### Synth Effecten
+
+The export checkboxes and **Debug · Synth** overrides also apply to Song Mode.
+Song Mode uses the first synth profile in the sound bank. Mix corresponds to
+Alt, Chord to NotePlayer and VoiceOver to Recording.
+
+| Alt met synthnoten | Alt als effectregelaar | Song Mode behavior |
+| --- | --- | --- |
+| Off | Off | Mix plays processed voice, Chord plays processed chords and VoiceOver plays dry voice. |
+| On | Off | Mix plays processed chords, Chord plays dry chords and VoiceOver plays dry voice. |
+| Off | On | Alt adjusts voice effects on VoiceOver. Chords keep their bank effects. |
+| On | On | Alt adjusts chord effects on Chord. VoiceOver stays dry. |
+
+**Noten transponeren** shifts every note of a processed chord by the same
+interval. **Pitch shift op stem** affects only the processed recording.
+
+Enable **Alt met synthnoten** (`synth_wet_notes`, off by default) to blend
+processed notes on Alt, dry notes on NotePlayer and the original voice on
+Recording. Both note players use the same instrument and sequence. Only Alt
+uses the six layer effects below. Stereo panning stays on the track root.
+With this option off, Alt plays the processed voice and NotePlayer plays
+processed notes.
+
+**Alt als effectregelaar** (`synth_alt_mix`, off by default) leaves Alt silent.
+The Alt corner adds its gain to Recording, or to NotePlayer when **Alt met
+synthnoten** is checked. Its share of that combined gain controls effect
+strength from bypass to the full bank profile. Reverb, chorus and delay
+scale their wet levels. Phaser, distortion and pitch shift vary their
+parameters. This is a single processing path, without a parallel dry signal.
+Saved pad coordinates are unchanged.
+
+**Noten transponeren** (`synth_transpose`, off by default) replaces audio pitch
+shift on processed sequence notes with the nearest semitone offset from the
+bank pitch ratio. A ratio of 2 raises notes one octave and 0.5 lowers them
+one octave. Changes apply to new notes and leave saved sequences intact.
+
+For transposed notes with the voice at its original pitch, keep **Pitch Shift**
+on, enable **Noten transponeren** and clear **Pitch shift op stem**
+(`no_synth_voice_pitch`, checkbox on by default). Other voice effects remain
+available. Clearing **Pitch Shift** disables both audio shifting and transposition.
+
+Enable **Debugmenu** to show **Debug · Synth** in the main menu. It is off
+by default in exports and visible during editor play. The export tag is
+`synth_debug_menu`. Checks override the preset for the current session, including
+effects disabled at export. Choose **Exportinstellingen herstellen** to reset
+all effect and routing settings. The chosen routing applies when
+you start or load a song from the main menu. Restarting also resets it.
+
+Each effect checkbox defaults to on. Clearing it omits that effect from synth tracks and the song track.
+The sound bank still controls the amount of each enabled layer effect.
+Sample tracks and shared buses are unchanged.
+
+| Export option | Default synth buses | Feature tag when unchecked |
+| --- | --- | --- |
+| Pitch shift | Alt and NotePlayer | `no_synth_pitch_shift` |
+| Distortion | Alt and NotePlayer | `no_synth_distortion` |
+| Phaser | Alt and NotePlayer | `no_synth_phaser` |
+| Chorus | Alt and NotePlayer | `no_synth_chorus` |
+| Delay | Alt and NotePlayer | `no_synth_delay` |
+| Reverb | Alt and NotePlayer | `no_synth_reverb` |
+| Stereo panning | Track root | `no_synth_stereo_panning` |
 
 ### Graphics and feedback
 
@@ -56,7 +118,6 @@ beeldkwaliteit**. A manually added `sprite_only` tag still forces 2D.
 
 | Export option | Default | When checked | When unchecked | Feature tag |
 | --- | --- | --- | --- | --- |
-| Synth effecten | On | Applies stereo panning and sound bank effects to synth tracks. | Skips all synth bus effects, including pitch shift and reverb. Sample, song and shared buses are unchanged. | `no_synth_effects` |
 | Native drums | On | Mixes drum hits in the C++ audio callback using the audio clock. | Triggers drum hits from GDScript on the beat. | `no_native_drums` |
 | Noten vooruit plannen met native drums | On | Queues synth notes and chords ahead of the beat while the native drum clock is active. | Triggers notes and chords on the beat. | `no_note_lookahead` |
 | Stemanalyse tijdens opname | On | Processes pitch in small batches while recording, then finishes any remaining work after stopping. | Waits until recording stops to analyze pitch. | `no_live_analysis` |
@@ -179,11 +240,15 @@ sound continues. Reload without the query to remove the overlay.
 
 ### Web recording worker capacity
 
-Keep the low-spec Web preset at six Emscripten workers with two Godot pool
-threads. In Chrome with the 1.19.11(J).1 export, startup used four workers
-and the microphone recorder requested another one. Four preallocated workers
-produced a thread pool exhaustion warning on the first take. Six leaves one
-spare during capture. Recheck this after engine or thread setting changes.
+The low-spec Web preset preallocates four Emscripten workers and assigns one
+to Godot's background task pool. In the 1.19.11 Web build, Chrome used three
+workers at startup with these settings. The microphone recorder could use the
+fourth. With two Godot pool threads, all four workers were occupied before
+the first recording. Emscripten then requested a fifth worker at runtime.
+
+These counts describe browser workers, not the number of logical processors.
+Recheck them after changing the engine or the audio pipeline. Avoid overlapping
+recording with export when testing this budget, as both use AudioEffectRecord.
 
 For a smoke test, open Pro, start a song, select a synth track, and record
 three takes. Check for a completed analysis after each take and for any

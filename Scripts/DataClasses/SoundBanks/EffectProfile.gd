@@ -20,7 +20,7 @@ enum EffectType {
 
 
 
-func apply_effects(bus_index: int) -> void:
+func apply_effects(bus_index: int, enabled_effects: Dictionary = {}) -> void:
 	if bus_index < 0 or bus_index >= AudioServer.bus_count:
 		push_error("EffectProfile: invalid audio bus index %d." % bus_index)
 		return
@@ -37,6 +37,8 @@ func apply_effects(bus_index: int) -> void:
 	}
 	var i : int = 0
 	for effect_type in EffectType.values():
+		if not enabled_effects.get(effect_type, true):
+			continue
 		var effect_class = effect_values[effect_type][0]
 		var callable : Callable = effect_values[effect_type][1]
 		var value = effect_values[effect_type][2].call()
@@ -45,6 +47,34 @@ func apply_effects(bus_index: int) -> void:
 		if callable:
 			callable.call(effect_instance, value)
 		i += 1
+
+func semitone_offset(amount: float) -> int:
+	if pitch_shift <= 0.0:
+		return 0
+	return roundi(12.0 * log(pitch_shift) / log(2.0) * amount)
+
+# Update existing instances without rebuilding the chain or resetting delay tails.
+func set_mix(bus: int, amount: float) -> void:
+	if bus < 0:
+		return
+	AudioServer.set_bus_bypass_effects(bus, amount <= 0.0)
+	if amount <= 0.0:
+		return
+	for index in AudioServer.get_bus_effect_count(bus):
+		if not AudioServer.is_bus_effect_enabled(bus, index):
+			continue
+		var effect := AudioServer.get_bus_effect(bus, index)
+		if effect is AudioEffectPitchShift:
+			effect.pitch_scale = pow(pitch_shift, amount)
+		elif effect is AudioEffectDistortion:
+			effect.pre_gain = distortion_db * amount
+		elif effect is AudioEffectPhaser:
+			effect.depth = amount
+			effect.feedback = 0.7 * amount
+		elif effect is AudioEffectChorus or effect is AudioEffectReverb:
+			effect.wet = 0.5 * amount
+		elif effect is AudioEffectDelay:
+			effect.tap1_level_db = maxf(-60.0, -6.0 + linear_to_db(amount))
 
 func _add_effect_bus(effect: AudioEffect, bus_index: int, effect_index: int, value):
 	AudioServer.add_bus_effect(bus_index, effect)

@@ -160,6 +160,17 @@ func _test_analysis() -> void:
 	var synchronous_ms: float = float(Time.get_ticks_usec() - started) / 1000.0
 	var expected: Sequence = reference.finalize()
 	_check(expected.notes[4].note == 57, "220 Hz is still detected as A3")
+	var caught_up := VoiceAnalyzer.new()
+	caught_up.summary_diagnostics_enabled = false
+	caught_up.start(11025.0, 16, 0.125)
+	caught_up.push_samples(samples, 0)
+	caught_up.begin_staged_finalize()
+	_check(not caught_up.finalize_until(Time.get_ticks_usec() - 1), "Expired budget yields")
+	_check(not caught_up.finalize_until(Time.get_ticks_usec() + 1000000, 1) and caught_up.has_pending_hops(), "Respect the hop cap")
+	caught_up.process_pending_hops()
+	_check(caught_up.finalize_until(Time.get_ticks_usec() + 1000000), "Caught-up analysis completes in one update")
+	if not caught_up.is_staged_finalizing():
+		_check(caught_up.get_staged_sequence().notes[4].note == 57, "Batched finalization preserves A3")
 	var legacy := VoiceAnalyzer.new()
 	legacy.summary_diagnostics_enabled = false
 	legacy.start(11025.0, 16, 0.125)

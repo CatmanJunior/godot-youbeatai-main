@@ -191,7 +191,8 @@ func _feed_voice_analyzer() -> void:
 	if _audio_capture.get_discarded_frames() > _capture_discarded_at_start:
 		_report_capture_overflow()
 		return
-	if _audio_capture.get_frames_available() <= 0:
+	if _audio_capture.get_frames_available() <= 0 and not (
+			FeatureFlags.live_analysis_enabled and _voice_analyzer.has_pending_hops()):
 		return
 	var started: int = Time.get_ticks_usec()
 	var deadline: int = started + CAPTURE_BUDGET_USEC
@@ -244,11 +245,8 @@ func _continue_post_stop_processing() -> void:
 		EventBus.performance_sample.emit(&"analysis_feed_ms", float(Time.get_ticks_usec() - started) / 1000.0)
 		if _audio_capture.get_frames_available() > 0:
 			return
-	var remaining: int = started + ANALYSIS_BUDGET_USEC - Time.get_ticks_usec()
-	if remaining <= 0:
-		return
 	var limit: int = post_stop_hops_per_frame if post_stop_hops_per_frame > 0 else -1
-	var done: bool = _voice_analyzer.process_finalize_step(limit, remaining)
+	var done: bool = _voice_analyzer.finalize_until(started + ANALYSIS_BUDGET_USEC, limit)
 	EventBus.performance_sample.emit(&"analysis_step_ms", float(Time.get_ticks_usec() - started) / 1000.0)
 	if waveform_visualizer:
 		var progress: float = _voice_analyzer.get_processed_recording_time() / _pending_recording_data.audio_stream.get_length()
